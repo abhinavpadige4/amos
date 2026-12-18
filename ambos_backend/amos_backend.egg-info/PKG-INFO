@@ -1,0 +1,29 @@
+Metadata-Version: 2.4
+Name: amos-backend
+Version: 0.1.0
+Summary: AMOS - Agentic Multi-Agent Orchestration System Backend
+Requires-Python: >=3.10
+Requires-Dist: fastapi>=0.100.0
+Requires-Dist: uvicorn[standard]>=0.23.0
+Requires-Dist: pydantic>=2.0.0
+Requires-Dist: pydantic-settings>=2.0.0
+Requires-Dist: sqlmodel>=0.0.14
+Requires-Dist: sqlalchemy<2.1,>=2.0.14
+Requires-Dist: python-dotenv>=1.0.0
+Requires-Dist: aiofiles>=23.0.0
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: openai>=1.30.0
+Requires-Dist: langgraph>=0.2.0
+Requires-Dist: keyring>=25.0.0
+Requires-Dist: fastmcp>=2.0.0
+Requires-Dist: mcp>=1.0.0
+Requires-Dist: platformdirs>=4.0.0
+Requires-Dist: tiktoken>=0.7.0
+Requires-Dist: rich>=13.0.0
+Requires-Dist: httpx>=0.27.0
+Requires-Dist: ddgs>=6.0.0
+Requires-Dist: boto3>=1.34.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7.0.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.21.0; extra == "dev"
+Requires-Dist: httpx>=0.24.0; extra == "dev"

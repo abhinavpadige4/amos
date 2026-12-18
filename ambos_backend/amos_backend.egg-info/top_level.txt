@@ -1,0 +1,10 @@
+api
+artifact_manager
+calculator
+credential_manager
+database
+main
+memory_manager
+memory_routes
+settings_routes
+task_manager

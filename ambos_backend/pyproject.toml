@@ -1,0 +1,64 @@
+# AMOS Backend Requirements
+
+[project]
+name = "amos-backend"
+version = "0.1.0"
+description = "AMOS - Agentic Multi-Agent Orchestration System Backend"
+requires-python = ">=3.10"
+
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn[standard]>=0.23.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "sqlmodel>=0.0.14",
+    "sqlalchemy>=2.0.14,<2.1",
+    "python-dotenv>=1.0.0",
+    "aiofiles>=23.0.0",
+    "python-multipart>=0.0.9",
+    "openai>=1.30.0",
+    "langgraph>=0.2.0",
+    "keyring>=25.0.0",
+    "fastmcp>=2.0.0",
+    "mcp>=1.0.0",
+    "platformdirs>=4.0.0",
+    "tiktoken>=0.7.0",
+    "rich>=13.0.0",
+    "httpx>=0.27.0",
+    "ddgs>=6.0.0",
+    "boto3>=1.34.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "httpx>=0.24.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["../tests"]
+
+[tool.setuptools]
+py-modules = [
+    "api",
+    "artifact_manager",
+    "calculator",
+    "credential_manager",
+    "database",
+    "main",
+    "memory_manager",
+    "memory_routes",
+    "settings_routes",
+    "task_manager",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ambos_backend*"]
+exclude = ["venv*", "workspace*"]

@@ -1,0 +1,2639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AMOS - AI Agent Orchestration</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #f1f5f9; min-height: 100vh; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #38bdf8; }
+    .status-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; background: #064e3b; color: #bbf7d0; }
+    .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 0.5rem; padding: 1.5rem; }
+    .panel h2 { font-size: 1rem; margin-bottom: 1rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; margin-bottom: 0.5rem; font-size: 0.875rem; color: #cbd5e1; }
+    input[type="text"], textarea { width: 100%; padding: 0.75rem; background: #0f172a; border: 1px solid #475569; border-radius: 0.375rem; color: #f1f5f9; font-size: 0.9rem; }
+    input[type="text"]:focus, textarea:focus { outline: none; border-color: #38bdf8; }
+    button { padding: 0.75rem 1.5rem; background: #3b82f6; color: white; border: none; border-radius: 0.375rem; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    button:hover { background: #2563eb; }
+    button:disabled { background: #64748b; cursor: not-allowed; }
+    .task-list { list-style: none; max-height: 400px; overflow-y: auto; }
+    .task-item { padding: 1rem; border-bottom: 1px solid #334155; cursor: pointer; transition: background 0.2s; }
+    .task-item:hover { background: #334155; }
+    .task-item.active { background: #1e40af; border-left: 3px solid #3b82f6; }
+    .task-item .title { font-weight: 600; margin-bottom: 0.25rem; color: #f1f5f9; }
+    .task-item .meta { font-size: 0.75rem; color: #94a3b8; }
+    .status { display: inline-block; font-size: 0.7rem; font-weight: 600; margin-left: 0.5rem; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+    .status.pending { background: #3f3f46; color: #fbbf24; }
+    .status.running { background: #1e3a8a; color: #93c5fd; }
+    .status.completed { background: #064e3b; color: #bbf7d0; }
+    .status.failed { background: #7f1d1d; color: #fca5a5; }
+    .events-list { list-style: none; max-height: 500px; overflow-y: auto; border: 1px solid #334155; border-radius: 0.375rem; background: #0f172a; padding: 1rem; margin-bottom: 1rem; }
+    .event-item { padding: 0.75rem; border-bottom: 1px solid #1e293b; margin-bottom: 0.5rem; border-radius: 0.375rem; background: #0f172a; }
+    .event-item:last-child { border-bottom: none; }
+    .event-item .type { font-weight: 600; color: #38bdf8; }
+    .event-item .time { color: #64748b; font-size: 0.75rem; margin-left: auto; }
+    .event-item .content { margin-top: 0.25rem; color: #e2e8f0; white-space: pre-wrap; }
+    .empty-state { color: #64748b; font-style: italic; text-align: center; padding: 2rem; }
+    .response-content { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 1rem; white-space: pre-wrap; color: #cbd5e1; font-family: monospace; font-size: 0.85rem; margin-top: 1rem; }
+    .loading { display: inline-block; width: 1rem; height: 1rem; border: 2px solid #334155; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 0.5rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-cancel { background: #ef4444; }
+    .btn-cancel:hover { background: #dc2626; }
+    /* Tool activity card styles */
+    .tool-card { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 1rem; margin-bottom: 0.75rem; }
+    .tool-card.header { display: flex; justify-content: space-between; align-items: flex-start; }
+    .tool-card .tool-name { font-weight: 600; color: #38bdf8; font-size: 0.875rem; }
+    .tool-card .tool-status { font-size: 0.7rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+    .tool-card .tool-status.started { background: #1e3a8a; color: #93c5fd; }
+    .tool-card .tool-status.completed { background: #064e3b; color: #bbf7d0; }
+    .tool-card .tool-status.failed { background: #7f1d1d; color: #fca5a5; }
+    .tool-card .tool-time { color: #64748b; font-size: 0.75rem; }
+    .tool-card .tool-args { margin-top: 0.5rem; font-size: 0.8rem; color: #94a3b8; font-family: monospace; }
+    .tool-card .tool-result { margin-top: 0.5rem; font-size: 0.8rem; color: #cbd5e1; }
+    .tool-card .tool-error { margin-top: 0.5rem; color: #fca5a5; font-size: 0.8rem; }
+    .tool-card .tool-meta { margin-top: 0.5rem; color: #94a3b8; font-size: 0.75rem; }
+    .tool-card .artifact-link { color: #38bdf8; text-decoration: none; font-size: 0.75rem; }
+    .tool-card .artifact-link:hover { text-decoration: underline; }
+    /* Workflow / plan panel */
+    .workflow-panel { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 1rem; margin-bottom: 1rem; }
+    .workflow-panel h4 { color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .plan-step { background: #0f172a; border: 1px solid #334155; border-radius: 0.25rem; padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.85rem; }
+    .plan-step .step-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem; }
+    .plan-step .step-id { font-weight: 600; color: #38bdf8; }
+    .plan-step .step-status { font-size: 0.7rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+    .plan-step .step-status.pending { background: #334155; color: #94a3b8; }
+    .plan-step .step-status.in_progress { background: #1e3a8a; color: #93c5fd; }
+    .plan-step .step-status.completed { background: #064e3b; color: #bbf7d0; }
+    .plan-step .step-status.failed { background: #7f1d1d; color: #fca5a5; }
+    .plan-step .step-desc { margin-bottom: 0.25rem; color: #e2e8f0; }
+    .plan-step .step-tool { font-size: 0.75rem; color: #cbd5e1; font-family: monospace; }
+    .artifact-section { margin-top: 1rem; border-top: 1px solid #334155; padding-top: 1rem; }
+    .artifact-section h4 { color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .artifact-item { background: #0f172a; border: 1px solid #334155; border-radius: 0.25rem; padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.8rem; }
+    .artifact-item .artifact-name { font-weight: 600; color: #38bdf8; }
+    .artifact-item .artifact-meta { color: #64748b; font-size: 0.7rem; margin-top: 0.25rem; }
+    .redacted { color: #64748b; font-style: italic; }
+    .workflow-summary { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .summary-card { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 0.75rem; flex: 1; min-width: 150px; }
+    .summary-card .label { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .summary-card .value { font-size: 1rem; font-weight: 600; color: #f1f5f9; margin-top: 0.25rem; }
+
+    /* Memory section styles */
+    .memory-panel { background: #1e293b; border: 1px solid #334155; border-radius: 0.5rem; padding: 1.5rem; }
+    .memory-panel h2 { font-size: 1rem; margin-bottom: 1rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .memory-list { list-style: none; max-height: 350px; overflow-y: auto; }
+    .memory-item { padding: 0.75rem; border-bottom: 1px solid #334155; border-radius: 0.375rem; background: #0f172a; margin-bottom: 0.5rem; cursor: pointer; }
+    .memory-item:hover { background: #334155; }
+    .memory-item .type-badge { display: inline-block; font-size: 0.65rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 0.25rem; margin-bottom: 0.25rem; }
+    .memory-item .type-badge.working { background: #1e3a8a; color: #93c5fd; }
+    .memory-item .type-badge.episodic { background: #7c3aed; color: #d8b4fe; }
+    .memory-item .type-badge.semantic { background: #047857; color: #bbf7d0; }
+    .memory-item .type-badge.procedural { background: #b45309; color: #fcd34d; }
+    .memory-item .content { font-size: 0.85rem; color: #e2e8f0; margin-bottom: 0.25rem; white-space: pre-wrap; }
+    .memory-item .meta { font-size: 0.7rem; color: #94a3b8; }
+    .memory-form { margin-bottom: 1rem; }
+    .doc-upload { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #334155; }
+    .doc-upload h4 { color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .memory-stats { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .stat-card { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 0.75rem; flex: 1; min-width: 120px; }
+    .stat-card .label { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-card .value { font-size: 1.1rem; font-weight: 600; color: #f1f5f9; margin-top: 0.25rem; }
+    :root { color-scheme: dark; --surface: #111d31; --surface-raised: #182942; --border: #2a3d58; --accent: #60a5fa; }
+    body { background: radial-gradient(ellipse at 15% 0%, #142d4a 0, #0b1423 38rem, #0b1423 100%); color: #e6edf7; }
+    .container { max-width: 1500px; padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 3rem; }
+    header { border-color: var(--border); }
+    header h1 { color: #7dd3fc; letter-spacing: .08em; }
+    .brand-subtitle { color: #93a4bb; font-size: .82rem; margin-top: .2rem; }
+    .main-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin: -0.5rem 0 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: .9rem; }
+    .main-nav button { background: transparent; color: #a9bad0; padding: .6rem .9rem; border: 1px solid transparent; }
+    .main-nav button:hover, .main-nav button.active { background: #19304c; border-color: #315174; color: #e6f4ff; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel, .memory-panel { background: linear-gradient(155deg, #16263d, #111c2f); border-color: var(--border); box-shadow: 0 12px 35px #02081740; }
+    .grid { grid-template-columns: minmax(280px, .85fr) minmax(350px, 1.35fr); gap: 1rem; }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea { border-color: #344b68; border-radius: .55rem; }
+    button { border-radius: .55rem; transition: background .15s ease, transform .15s ease; }
+    button:not(:disabled):active { transform: translateY(1px); }
+    .overview-grid, .skill-grid, .provider-grid, .integration-grid, .settings-grid { display: grid; gap: 1rem; }
+    .overview-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1rem; }
+    .overview-card, .skill-card, .provider-card, .integration-card { background: #101c2e; border: 1px solid var(--border); border-radius: .7rem; padding: 1rem; }
+    .overview-card .label { color: #90a5bf; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+    .overview-card .value { margin-top: .4rem; font-size: 1.6rem; font-weight: 700; }
+    .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .section-heading h2 { margin: 0; color: #e2eaf5; text-transform: none; font-size: 1.25rem; letter-spacing: 0; }
+    .muted, .helper-text { color: #92a4bc; font-size: .84rem; line-height: 1.55; }
+    .skill-grid, .provider-grid, .integration-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .skill-card h3, .provider-card h3, .integration-card h3 { margin-bottom: .45rem; font-size: 1rem; }
+    .skill-meta, .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .8rem; }
+    .pill { border: 1px solid #38516f; background: #17283e; color: #c4d5e9; border-radius: 999px; padding: .22rem .55rem; font-size: .68rem; }
+    .pill.good { color: #a7f3d0; border-color: #236d55; background: #12392f; }
+    .pill.warn { color: #fcdba0; border-color: #7c5e28; background: #3a2d18; }
+    .settings-grid { grid-template-columns: minmax(280px, .85fr) minmax(350px, 1.15fr); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem 1rem; }
+    .form-grid .form-group.full { grid-column: 1 / -1; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .button-secondary { background: #263a54; color: #d7e5f6; }
+    .button-danger { background: #7f2938; }
+    .notice { border-left: 3px solid #60a5fa; background: #132945; padding: .85rem 1rem; border-radius: .35rem; color: #c9d9ed; font-size: .84rem; line-height: 1.5; margin-bottom: 1rem; }
+    .inline-status { color: #9fb1c8; font-size: .82rem; min-height: 1.2rem; margin-top: .7rem; }
+    .task-list { max-height: 540px; }
+    .task-item { border-radius: .5rem; border: 1px solid transparent; margin-bottom: .35rem; }
+    .events-list { max-height: 420px; }
+    .empty-state { padding: 1.5rem; }
+    .chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: min(76vh, 850px); overflow: hidden; border: 1px solid var(--border); border-radius: .9rem; background: #0e1929; box-shadow: 0 18px 50px #02081760; }
+    .chat-sidebar { display: flex; flex-direction: column; min-width: 0; padding: 1rem; border-right: 1px solid var(--border); background: #101c2d; }
+    .chat-sidebar .button-new-chat { width: 100%; margin-bottom: 1.2rem; text-align: left; }
+    .chat-sidebar-heading { margin: .4rem 0 .6rem; color: #8095af; font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; }
+    .conversation-list { display: flex; flex-direction: column; gap: .25rem; overflow: auto; }
+    .conversation-item { width: 100%; padding: .65rem .7rem; text-align: left; background: transparent; color: #bdcbe0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .conversation-item:hover, .conversation-item.active { background: #1b2c43; color: #f0f6ff; }
+    .conversation-item small { display: block; color: #8295ad; font-size: .68rem; margin-top: .2rem; }
+    .chat-sidebar-foot { margin-top: auto; border-top: 1px solid var(--border); padding-top: .8rem; color: #8193aa; font-size: .72rem; line-height: 1.5; }
+    .chat-main { display: flex; flex-direction: column; min-width: 0; min-height: min(76vh, 850px); }
+    .chat-topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.2rem; border-bottom: 1px solid var(--border); }
+    .chat-title { color: #edf4ff; font-weight: 650; }
+    .chat-subtitle { color: #8295ad; font-size: .74rem; margin-top: .2rem; }
+    .chat-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .45rem; }
+    .mode-toggle { display: flex; padding: .2rem; border: 1px solid #30445e; border-radius: .65rem; background: #0b1524; }
+    .mode-toggle button { padding: .43rem .75rem; background: transparent; color: #9eb0c8; font-size: .78rem; }
+    .mode-toggle button.active { background: #234264; color: white; }
+    .chat-controls select { max-width: 220px; padding: .5rem; background: #101c2d; color: #dce8f8; }
+    .chat-messages { display: flex; flex: 1; flex-direction: column; gap: 1.15rem; overflow-y: auto; padding: clamp(1rem, 3vw, 2rem); }
+    .chat-welcome { width: min(680px, 100%); margin: auto; text-align: center; padding: 2rem 1rem; }
+    .chat-welcome .welcome-mark { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 1rem; border: 1px solid #3a5b7f; border-radius: 17px; background: linear-gradient(145deg, #1d4568, #18304a); color: #a7e4ff; font-size: 1.4rem; font-weight: 750; }
+    .chat-welcome h2 { margin: 0 0 .6rem; color: #edf4ff; font-size: clamp(1.4rem, 3vw, 2rem); letter-spacing: -.03em; text-transform: none; }
+    .chat-welcome p { color: #91a5bd; line-height: 1.6; }
+    .chat-message { display: flex; width: 100%; gap: .75rem; align-items: flex-start; }
+    .chat-message.user { justify-content: flex-end; }
+    .chat-avatar { flex: 0 0 30px; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #334d6b; border-radius: 10px; background: #1a2c42; color: #addcff; font-size: .7rem; font-weight: 700; }
+    .chat-message.user .chat-avatar { order: 2; background: #2b4564; }
+    .chat-bubble { max-width: min(780px, 82%); padding: .85rem 1rem; border: 1px solid #293d57; border-radius: .85rem; background: #142238; color: #dce7f5; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-message.user .chat-bubble { background: #1d3858; border-color: #315377; color: #f0f6ff; }
+    .chat-message.pending .chat-bubble { color: #a8bbd2; }
+    .chat-message.error .chat-bubble { border-color: #733646; color: #ffc0c4; }
+    .chat-build-options { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: end; padding: .75rem 1rem; border-top: 1px solid var(--border); background: #101c2d; }
+    .chat-build-options .form-group { flex: 1 1 180px; margin: 0; }
+    .chat-build-options input[type="text"], .chat-build-options input[type="number"] { padding: .55rem .65rem; }
+    .chat-composer { display: flex; align-items: end; gap: .65rem; padding: .9rem 1rem 1rem; border-top: 1px solid var(--border); background: #101c2d; }
+    .chat-composer textarea { flex: 1; min-height: 48px; max-height: 180px; resize: vertical; border-color: #344b68; background: #0b1524; }
+    .chat-composer button { min-width: 88px; }
+    .chat-footnote { padding: 0 .9rem .75rem; color: #71859f; text-align: center; font-size: .68rem; background: #101c2d; }
+    .chat-task-status { display: flex; align-items: center; gap: .5rem; margin: .5rem 1rem 0; color: #91a5bd; font-size: .76rem; }
+    body.chat-screen-active { height: 100vh; height: 100dvh; overflow: hidden; }
+    body.chat-screen-active .container { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 1rem; }
+    body.chat-screen-active header { flex: 0 0 auto; margin-bottom: .8rem; }
+    body.chat-screen-active .main-nav { flex: 0 0 auto; margin-bottom: .75rem; }
+    body.chat-screen-active #chatView { display: flex; flex: 1 1 0; min-height: 0; overflow: hidden; }
+    body.chat-screen-active .chat-layout { flex: 1 1 0; height: 100%; min-height: 0; }
+    body.chat-screen-active .chat-main { height: 100%; min-height: 0; }
+    body.chat-screen-active .chat-sidebar { min-height: 0; overflow: hidden; }
+    body.chat-screen-active .conversation-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    body.chat-screen-active .chat-messages { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    body.chat-screen-active .chat-message { flex: 0 0 auto; }
+    [hidden] { display: none !important; }
+    @media (max-width: 900px) { .grid, .settings-grid { grid-template-columns: 1fr; } .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .chat-layout { grid-template-columns: 1fr; } .chat-sidebar { display: none; } .chat-main { min-height: 78vh; } }
+    @media (max-width: 560px) { .main-nav { overflow-x: auto; flex-wrap: nowrap; } .main-nav button { white-space: nowrap; } .overview-grid, .form-grid { grid-template-columns: 1fr; } .form-grid .form-group.full { grid-column: auto; } .chat-topbar { align-items: flex-start; flex-direction: column; } .chat-controls { justify-content: flex-start; width: 100%; } .chat-bubble { max-width: 90%; } }
+  </style>
+  <style id="amos-theme">
+    :root {
+      color-scheme: dark;
+      --bg: #080d16;
+      --surface: #101a2b;
+      --surface-2: #152238;
+      --surface-3: #1b2c46;
+      --border: #22324b;
+      --border-strong: #2f4563;
+      --text: #e9f0fa;
+      --text-soft: #c6d3e5;
+      --muted: #8a9db6;
+      --accent: #4f8cff;
+      --accent-strong: #2f77f0;
+      --accent-soft: rgba(79, 140, 255, .14);
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, .12);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, .12);
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, .12);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --shadow: 0 18px 45px rgba(2, 8, 20, .45);
+      --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: #2c405c transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: #24364f; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+    html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 620px at 82% -10%, rgba(52, 120, 214, .16), transparent 60%),
+        radial-gradient(900px 520px at -5% 0%, rgba(38, 166, 160, .10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    h1, h2, h3, h4 { text-wrap: balance; }
+    p, .muted, .helper-text { text-wrap: pretty; }
+    code { font-family: var(--mono); font-size: .85em; background: rgba(255,255,255,.06); padding: .1em .35em; border-radius: 5px; }
+    ::selection { background: rgba(79,140,255,.35); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+    /* Shell */
+    .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+    .app-rail {
+      height: 100%;
+      display: flex; flex-direction: column; gap: 1rem;
+      padding: 1.1rem .9rem;
+      background: linear-gradient(180deg, #0c1524, #0a111d);
+      border-right: 1px solid var(--border);
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: .65rem; padding: .25rem .35rem .6rem; }
+    .brand-mark {
+      display: grid; place-items: center; flex: 0 0 auto;
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(140deg, #4f8cff, #26b8a6);
+      color: #06101f; font-weight: 800; font-size: 1rem; letter-spacing: -.02em;
+      box-shadow: 0 6px 18px rgba(79,140,255,.35);
+    }
+    .brand-name { display: block; font-size: 1rem; font-weight: 750; letter-spacing: .14em; line-height: 1.1; color: #f2f7ff; }
+    .brand-sub { display: block; color: var(--muted); font-size: .7rem; margin-top: .15rem; }
+    .main-nav { display: flex; flex-direction: column; gap: .85rem; overflow-y: auto; padding: 0 .1rem 0 0; margin: 0; border: 0; }
+    .nav-group { display: flex; flex-direction: column; gap: .16rem; }
+    .nav-label { padding: 0 .65rem .25rem; font-size: .64rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: #6a7d96; }
+    .main-nav button {
+      position: relative; width: 100%; text-align: left; justify-content: flex-start;
+      padding: .52rem .68rem; min-height: 34px; border-radius: 9px;
+      background: transparent; color: #a8b8cd; border: 1px solid transparent;
+      font-size: .85rem; font-weight: 500;
+      transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .main-nav button:hover { background: #132038; color: var(--text); }
+    .main-nav button.active { background: var(--accent-soft); color: #dfeaff; border-color: rgba(79,140,255,.35); }
+    .main-nav button.active::before {
+      content: ''; position: absolute; left: -1px; top: 22%; bottom: 22%;
+      width: 3px; border-radius: 3px; background: var(--accent);
+    }
+    .rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: .55rem; padding: .75rem .45rem 0; border-top: 1px solid var(--border); }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: .45rem; align-self: flex-start;
+      padding: .26rem .62rem; border-radius: 999px;
+      font-size: .7rem; font-weight: 600;
+      background: var(--good-bg); color: #a7f3d0; border: 1px solid rgba(52,211,153,.3);
+    }
+    .status-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+    .rail-note { color: #6f829b; font-size: .67rem; line-height: 1.5; }
+    .app-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow-y: auto; }
+    .app-content { width: 100%; max-width: 1280px; margin: 0 auto; padding: clamp(1.1rem, 2.4vw, 2.4rem); }
+    .view { display: none; animation: viewIn .22s ease both; }
+    .view.active { display: block; }
+    @keyframes viewIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    /* Headings + surfaces */
+    .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .section-heading h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; color: #f1f6fd; }
+    .section-heading .muted { margin-top: .3rem; }
+    .muted, .helper-text { color: var(--muted); font-size: .83rem; line-height: 1.55; }
+    .helper-text { margin-top: .35rem; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+    .panel h2 { font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 1rem; }
+    .panel h3 { font-size: 1rem; font-weight: 650; color: var(--text-soft); }
+    .notice {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      background: rgba(79,140,255,.07);
+      padding: .8rem 1rem; border-radius: 10px;
+      color: #b9c9dd; font-size: .82rem; line-height: 1.55; margin-bottom: 1rem;
+    }
+    .pill {
+      display: inline-flex; align-items: center;
+      border: 1px solid var(--border-strong); background: var(--surface-2); color: #c2d2e6;
+      border-radius: 999px; padding: .2rem .55rem; font-size: .68rem; font-weight: 550; white-space: nowrap;
+    }
+    .pill.good { color: #a7f3d0; border-color: rgba(52,211,153,.35); background: var(--good-bg); }
+    .pill.warn { color: #fde3a7; border-color: rgba(251,191,36,.35); background: var(--warn-bg); }
+    .empty-state { color: var(--muted); text-align: center; padding: 2rem 1rem; font-size: .86rem; grid-column: 1 / -1; }
+    .inline-status { color: var(--muted); font-size: .8rem; min-height: 1.2rem; margin-top: .7rem; }
+    .metric { font-size: 1.15rem; font-weight: 700; margin: .45rem 0; color: #f1f6fd; font-variant-numeric: tabular-nums; }
+
+    /* Forms */
+    label { display: block; margin-bottom: .38rem; font-size: .78rem; font-weight: 550; color: #b8c8dc; }
+    input[type="text"], input[type="password"], input[type="number"], input[type="email"], select, textarea {
+      width: 100%; padding: .58rem .7rem;
+      background: #0a1424; border: 1px solid var(--border-strong); border-radius: 9px;
+      color: var(--text); font-size: .87rem;
+      transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+    }
+    input::placeholder, textarea::placeholder { color: #5f728c; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.16); background: #0b1628; }
+    input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin-right: .4rem; vertical-align: -2px; }
+    textarea { resize: vertical; }
+    .form-group { margin-bottom: .95rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem 1rem; }
+    .form-grid .form-group.full { grid-column: 1 / -1; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-top: .35rem; }
+
+    /* Buttons */
+    button {
+      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+      padding: .55rem 1rem; min-height: 38px;
+      background: var(--accent); color: #fff; border: 1px solid transparent; border-radius: 9px;
+      font-weight: 600; font-size: .84rem; cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease, transform .1s ease, box-shadow .15s ease;
+    }
+    button:hover { background: var(--accent-strong); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .button-secondary { background: var(--surface-2); color: #d5e2f3; border-color: var(--border-strong); }
+    .button-secondary:hover { background: var(--surface-3); }
+    .button-danger { background: var(--danger-bg); color: #ffc4c4; border-color: rgba(248,113,113,.4); }
+    .button-danger:hover { background: rgba(248,113,113,.2); }
+    .button-warn { background: var(--warn-bg); color: #ffe2a3; border-color: rgba(251,191,36,.4); }
+    .button-warn:hover { background: rgba(251,191,36,.2); }
+    .button-ok { background: var(--good-bg); color: #b5f5d8; border-color: rgba(52,211,153,.4); }
+    .button-ok:hover { background: rgba(52,211,153,.2); }
+
+    /* Grids + cards */
+    .grid { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+    .settings-grid { display: grid; grid-template-columns: minmax(300px, .9fr) minmax(0, 1.3fr); gap: 1rem; align-items: start; }
+    .overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .overview-card, .stat-card, .summary-card, .skill-card, .provider-card, .integration-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .overview-card { padding: 1rem 1.1rem; }
+    .overview-card .label, .stat-card .label, .summary-card .label { color: var(--muted); font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .09em; }
+    .overview-card .value { margin-top: .35rem; font-size: 1.7rem; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .stat-card { padding: .8rem .9rem; }
+    .stat-card .value { margin-top: .25rem; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .skill-grid, .provider-grid, .integration-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+    .skill-card, .provider-card, .integration-card { padding: 1rem; display: flex; flex-direction: column; transition: border-color .15s ease; }
+    .skill-card:hover, .provider-card:hover, .integration-card:hover { border-color: var(--border-strong); }
+    .skill-card h3, .provider-card h3, .integration-card h3 { margin-bottom: .35rem; font-size: .96rem; font-weight: 650; color: #edf4ff; }
+    .skill-meta, .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .8rem; }
+    .card-actions { margin-top: auto; padding-top: .8rem; }
+    .card-actions button { flex: 1 1 auto; min-height: 34px; padding: .4rem .6rem; font-size: .78rem; }
+
+    /* Tasks */
+    .task-list { list-style: none; display: flex; flex-direction: column; gap: .45rem; max-height: 540px; overflow-y: auto; padding-right: .15rem; }
+    .task-item {
+      display: block; flex: 0 0 auto; width: 100%; text-align: left;
+      padding: .8rem .9rem; min-height: 0; border: 1px solid var(--border); border-radius: 11px;
+      background: var(--surface-2); color: var(--text); font-weight: 400; font-size: .86rem; cursor: pointer;
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .task-item:hover { border-color: var(--border-strong); background: #182742; }
+    .task-item.active { border-color: rgba(79,140,255,.55); background: var(--accent-soft); }
+    .task-item .title { font-weight: 600; font-size: .87rem; margin-bottom: .25rem; color: #eef4fc; }
+    .task-item .meta { font-size: .72rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+    .status { display: inline-flex; align-items: center; font-size: .68rem; font-weight: 650; padding: .12rem .45rem; border-radius: 999px; text-transform: capitalize; }
+    .status.pending { background: var(--warn-bg); color: #fde3a7; }
+    .status.running { background: var(--accent-soft); color: #bcd4ff; }
+    .status.completed { background: var(--good-bg); color: #a7f3d0; }
+    .status.failed { background: var(--danger-bg); color: #ffc0c4; }
+    .task-detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-bottom: 1rem; }
+    .task-detail-head h2 { margin: 0; text-transform: none; letter-spacing: -.01em; font-size: 1.05rem; font-weight: 650; color: #f1f6fd; }
+    .task-detail-actions { display: flex; gap: .4rem; margin-left: auto; }
+    .task-detail-actions button { min-height: 34px; padding: .4rem .8rem; font-size: .78rem; }
+    .events-list { list-style: none; max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; background: #0b1524; padding: .5rem; }
+    .event-item { padding: .7rem .8rem; border-radius: 9px; border-bottom: 1px solid var(--border); }
+    .event-item:last-child { border-bottom: none; }
+    .event-item .type { font-weight: 650; color: #9dc4ff; font-size: .82rem; }
+    .event-item .time { color: var(--muted); font-size: .72rem; margin-left: auto; }
+    .event-item .content { margin-top: .25rem; color: #d3dfee; white-space: pre-wrap; font-size: .82rem; }
+    .response-content {
+      background: #0b1524; border: 1px solid var(--border); border-radius: 12px;
+      padding: 1rem; white-space: pre-wrap; color: #d5e2f2;
+      font-family: var(--mono); font-size: .82rem; line-height: 1.6; margin-top: 1rem;
+    }
+    .workflow-summary { display: flex; gap: .7rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .summary-card { padding: .7rem .85rem; flex: 1; min-width: 130px; }
+    .summary-card .value { font-size: .95rem; font-weight: 650; color: #f1f6fd; margin-top: .2rem; }
+
+    /* Tool + plan cards */
+    .tool-card, .workflow-panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: .9rem; margin-bottom: .65rem; }
+    .tool-card .header { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+    .tool-card .header .tool-time { margin-left: auto; }
+    .event-item .tool-card { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
+    .event-item { overflow-wrap: anywhere; }
+    .tool-card .tool-name { font-weight: 650; color: #9dc4ff; font-size: .85rem; }
+    .tool-card .tool-status { font-size: .68rem; font-weight: 650; padding: .12rem .48rem; border-radius: 999px; }
+    .tool-card .tool-status.started { background: var(--accent-soft); color: #bcd4ff; }
+    .tool-card .tool-status.completed { background: var(--good-bg); color: #a7f3d0; }
+    .tool-card .tool-status.failed { background: var(--danger-bg); color: #ffc0c4; }
+    .tool-card .tool-time { color: var(--muted); font-size: .72rem; }
+    .tool-card .tool-args { margin-top: .45rem; font-size: .78rem; color: var(--muted); font-family: var(--mono); overflow-wrap: anywhere; }
+    .tool-card .tool-result { margin-top: .45rem; font-size: .8rem; color: #d3dfee; }
+    .tool-card .tool-error { margin-top: .45rem; color: #ffc0c4; font-size: .8rem; }
+    .tool-card .tool-meta { margin-top: .45rem; color: var(--muted); font-size: .74rem; }
+    .tool-card .artifact-link { color: #9dc4ff; text-decoration: none; font-size: .76rem; }
+    .tool-card .artifact-link:hover { text-decoration: underline; }
+    .workflow-panel h4, .artifact-section h4, .doc-upload h4 { color: var(--muted); font-size: .72rem; font-weight: 700; margin-bottom: .5rem; text-transform: uppercase; letter-spacing: .1em; }
+    .plan-step { background: #0b1524; border: 1px solid var(--border); border-radius: 9px; padding: .7rem .75rem; margin-bottom: .5rem; font-size: .83rem; }
+    .plan-step .step-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .2rem; }
+    .plan-step .step-id { font-weight: 650; color: #9dc4ff; }
+    .plan-step .step-status { font-size: .68rem; font-weight: 650; padding: .12rem .48rem; border-radius: 999px; }
+    .plan-step .step-status.pending { background: var(--surface-3); color: var(--muted); }
+    .plan-step .step-status.in_progress { background: var(--accent-soft); color: #bcd4ff; }
+    .plan-step .step-status.completed { background: var(--good-bg); color: #a7f3d0; }
+    .plan-step .step-status.failed { background: var(--danger-bg); color: #ffc0c4; }
+    .plan-step .step-desc { margin-bottom: .2rem; color: #d3dfee; }
+    .plan-step .step-tool { font-size: .74rem; color: var(--text-soft); font-family: var(--mono); }
+    .artifact-section { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+    .artifact-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: .7rem; margin-bottom: .5rem; font-size: .8rem; }
+    .artifact-item .artifact-name { font-weight: 650; color: #9dc4ff; }
+    .artifact-item .artifact-meta { color: var(--muted); font-size: .7rem; margin-top: .2rem; overflow-wrap: anywhere; }
+    .redacted { color: var(--muted); font-style: italic; }
+
+    /* Memory */
+    .memory-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; margin-bottom: 1rem; }
+    .memory-grid { display: grid; grid-template-columns: minmax(300px, .85fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+    .memory-side { display: flex; flex-direction: column; gap: 1rem; }
+    .memory-search { display: flex; gap: .5rem; margin-bottom: .8rem; }
+    .memory-search input { flex: 1; }
+    .memory-list { list-style: none; max-height: 520px; overflow-y: auto; padding-right: .15rem; display: flex; flex-direction: column; gap: .5rem; }
+    .memory-item { flex: 0 0 auto; padding: .8rem .9rem; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+    .memory-item:hover { border-color: var(--border-strong); background: #182742; }
+    .memory-item .type-badge { display: inline-block; font-size: .63rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: .14rem .5rem; border-radius: 999px; margin-bottom: .4rem; }
+    .memory-item .type-badge.working { background: var(--accent-soft); color: #bcd4ff; }
+    .memory-item .type-badge.episodic { background: rgba(167,139,250,.14); color: #d6c8ff; }
+    .memory-item .type-badge.semantic { background: var(--good-bg); color: #a7f3d0; }
+    .memory-item .type-badge.procedural { background: var(--warn-bg); color: #fde3a7; }
+    .memory-item .content { font-size: .84rem; color: #dbe6f4; margin-bottom: .3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .memory-item .meta { font-size: .7rem; color: var(--muted); }
+
+    /* Chat */
+    .chat-layout { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: min(78vh, 860px); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+    .chat-sidebar { display: flex; flex-direction: column; min-width: 0; padding: 1rem; border-right: 1px solid var(--border); background: rgba(12,21,36,.6); }
+    .chat-sidebar .button-new-chat { width: 100%; justify-content: flex-start; margin-bottom: 1.1rem; }
+    .chat-sidebar-heading { margin: .4rem 0 .55rem; color: #7286a0; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .13em; }
+    .conversation-list { display: flex; flex-direction: column; gap: .12rem; overflow-y: auto; }
+    .conversation-item { display: block; flex: 0 0 auto; width: 100%; padding: .58rem .62rem; min-height: 0; text-align: left; background: transparent; color: #b8c8dd; font-weight: 450; font-size: .83rem; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .conversation-item:hover { background: var(--surface-2); }
+    .conversation-item.active { background: var(--accent-soft); color: #eaf2ff; }
+    .conversation-item small { display: block; color: #7f93ad; font-size: .68rem; margin-top: .15rem; }
+    .chat-sidebar-foot { margin-top: auto; border-top: 1px solid var(--border); padding-top: .75rem; color: #788ca6; font-size: .7rem; line-height: 1.5; }
+    .chat-main { display: flex; flex-direction: column; min-width: 0; min-height: min(78vh, 860px); }
+    .chat-topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 1.15rem; border-bottom: 1px solid var(--border); }
+    .chat-title { color: #edf4ff; font-weight: 650; font-size: .95rem; }
+    .chat-subtitle { color: var(--muted); font-size: .74rem; margin-top: .15rem; }
+    .chat-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .45rem; }
+    .mode-toggle { display: flex; padding: .18rem; border: 1px solid var(--border-strong); border-radius: 10px; background: #0b1524; }
+    .mode-toggle button { padding: .38rem .72rem; min-height: 30px; background: transparent; color: #9eb0c8; font-size: .78rem; border-radius: 8px; }
+    .mode-toggle button:hover { background: var(--surface-2); }
+    .mode-toggle button.active { background: var(--accent-soft); color: #eaf2ff; }
+    .chat-controls select { max-width: 230px; padding: .48rem .6rem; background: #101c2d; color: #dce8f8; }
+    .chat-messages { display: flex; flex: 1; flex-direction: column; gap: 1.1rem; overflow-y: auto; padding: clamp(1rem, 3vw, 1.9rem); }
+    .chat-welcome { width: min(640px, 100%); margin: auto; text-align: center; padding: 2rem 1rem; }
+    .chat-welcome .welcome-mark { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 1rem; border-radius: 16px; background: linear-gradient(140deg, #4f8cff, #26b8a6); color: #06101f; font-size: 1.35rem; font-weight: 800; box-shadow: 0 8px 24px rgba(79,140,255,.3); }
+    .chat-welcome h2 { margin: 0 0 .5rem; color: #edf4ff; font-size: clamp(1.35rem, 2.8vw, 1.9rem); letter-spacing: -.03em; transform: none; text-transform: none; }
+    .chat-welcome p { color: var(--muted); line-height: 1.6; }
+    .chat-message { display: flex; width: 100%; gap: .7rem; align-items: flex-start; }
+    .chat-message.user { justify-content: flex-end; }
+    .chat-avatar { flex: 0 0 30px; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: #addcff; font-size: .68rem; font-weight: 700; }
+    .chat-message.user .chat-avatar { order: 2; background: #23395c; }
+    .chat-bubble { max-width: min(760px, 82%); padding: .8rem .95rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: #dce7f5; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
+    .chat-message.user .chat-bubble { background: #1b3355; border-color: #2d4d77; color: #f0f6ff; }
+    .chat-message.pending .chat-bubble { color: #a8bbd2; }
+    .chat-message.error .chat-bubble { border-color: #733646; color: #ffc0c4; }
+    .chat-build-options { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: end; padding: .7rem 1.15rem; border-top: 1px solid var(--border); background: #0c1626; }
+    .chat-build-options .form-group { flex: 1 1 180px; margin: 0; }
+    .chat-build-options input[type="text"], .chat-build-options input[type="number"] { padding: .5rem .6rem; }
+    .chat-composer { display: flex; align-items: end; gap: .55rem; padding: .8rem 1rem 1rem; border-top: 1px solid var(--border); background: #0c1626; }
+    .chat-composer textarea { flex: 1; min-height: 48px; max-height: 180px; resize: vertical; border-color: var(--border-strong); background: #0a1424; }
+    .chat-composer button { min-width: 84px; }
+    .chat-footnote { padding: 0 .9rem .7rem; color: #6f839d; text-align: center; font-size: .66rem; background: #0c1626; }
+    .chat-task-status { display: flex; align-items: center; gap: .5rem; margin: .5rem 1.15rem 0; color: var(--muted); font-size: .76rem; }
+    .loading { display: inline-block; width: 1rem; height: 1rem; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin-right: .4rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Chat full-height mode */
+    body.chat-screen-active { height: 100dvh; overflow: hidden; }
+    body.chat-screen-active .app-shell { height: 100dvh; overflow: hidden; }
+    body.chat-screen-active .app-body { overflow: hidden; }
+    body.chat-screen-active .app-content { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 1rem; }
+    body.chat-screen-active #chatView { display: flex; flex: 1 1 0; min-height: 0; overflow: hidden; }
+    body.chat-screen-active .chat-layout { flex: 1 1 0; min-height: 0; height: 100%; }
+    body.chat-screen-active .chat-main { height: 100%; min-height: 0; }
+    body.chat-screen-active .chat-sidebar { min-height: 0; overflow: hidden; }
+    body.chat-screen-active .conversation-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    body.chat-screen-active .chat-messages { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    body.chat-screen-active .chat-message { flex: 0 0 auto; }
+    [hidden] { display: none !important; }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .memory-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 960px) {
+      .grid, .settings-grid, .memory-grid { grid-template-columns: 1fr; }
+      .app-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+      .app-rail {
+        height: auto; flex-direction: row; flex-wrap: wrap;
+        align-items: center; gap: .5rem .9rem; padding: .6rem .9rem;
+        border-right: none; border-bottom: 1px solid var(--border);
+      }
+      .brand { padding: 0; }
+      .brand-sub { display: none; }
+      .main-nav { flex-direction: row; gap: .3rem; overflow-x: auto; flex: 1 1 100%; order: 3; padding-bottom: .15rem; }
+      .nav-group { flex-direction: row; gap: .15rem; }
+      .nav-label { display: none; }
+      .main-nav button { white-space: nowrap; width: auto; }
+      .rail-foot { display: none; }
+      body.chat-screen-active .app-content { display: block; overflow: visible; flex: 0 0 auto; padding-bottom: 1.5rem; }
+      body.chat-screen-active #chatView { display: block; }
+      body.chat-screen-active .chat-layout { height: auto; min-height: 70vh; }
+      body.chat-screen-active .chat-main { height: auto; min-height: 70vh; }
+      .chat-layout { grid-template-columns: 1fr; min-height: 70vh; }
+      .chat-sidebar { display: none; }
+      .chat-main { min-height: 70vh; }
+    }
+    @media (max-width: 620px) {
+      .app-content { padding: 1rem .85rem 1.5rem; }
+      .overview-grid, .memory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid .form-group.full { grid-column: auto; }
+      .section-heading { flex-direction: column; }
+      .chat-topbar { align-items: flex-start; flex-direction: column; }
+      .chat-controls { justify-content: flex-start; width: 100%; }
+      .chat-bubble { max-width: 88%; }
+      .panel { padding: 1rem; }
+      .task-detail-actions { margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="chat-screen-active">
+  <div class="app-shell">
+    <aside class="app-rail">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <h1 class="brand-name">AMOS</h1>
+          <div class="brand-sub">Local agent workspace</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-group">
+          <div class="nav-label">Workspace</div>
+          <button class="active" data-view="chatView" onclick="showView('chatView', this)">Chat</button>
+          <button data-view="dashboardView" onclick="showView('dashboardView', this)">Overview</button>
+          <button data-view="tasksView" onclick="showView('tasksView', this)">Tasks</button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">Knowledge</div>
+          <button data-view="skillsView" onclick="showView('skillsView', this)">Skills</button>
+          <button data-view="memoryView" onclick="showView('memoryView', this)">Memory</button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">Configuration</div>
+          <button data-view="settingsView" onclick="showView('settingsView', this)">LLM Providers</button>
+          <button data-view="credentialsView" onclick="showView('credentialsView', this)">Credentials</button>
+          <button data-view="integrationsView" onclick="showView('integrationsView', this)">Integrations</button>
+          <button data-view="mcpView" onclick="showView('mcpView', this)">MCP Servers</button>
+          <button data-view="executionView" onclick="showView('executionView', this)">Execution</button>
+          <button data-view="permissionsView" onclick="showView('permissionsView', this)">Permissions</button>
+          <button data-view="storageView" onclick="showView('storageView', this)">Storage</button>
+        </div>
+      </nav>
+
+      <div class="rail-foot">
+        <span class="status-badge" id="serverStatus">Checking…</span>
+        <div class="rail-note">Runs locally. Credentials stay in your OS credential store.</div>
+      </div>
+    </aside>
+
+    <div class="app-body">
+      <main class="app-content">
+
+    <section class="view active" id="chatView">
+      <div class="chat-layout">
+        <aside class="chat-sidebar">
+          <button class="button-new-chat" id="newConversationButton" onclick="newChat()">＋ New conversation</button>
+          <div class="chat-sidebar-heading">Recent conversations</div>
+          <div class="conversation-list" id="conversationList"><div class="muted">Loading history…</div></div>
+          <div class="chat-sidebar-foot">AMOS can answer questions in Chat mode or work on a selected project in Build mode. Configure providers in LLM Providers.</div>
+        </aside>
+        <div class="chat-main">
+          <div class="chat-topbar">
+            <div>
+              <div class="chat-title" id="chatTitle">New conversation</div>
+              <div class="chat-subtitle" id="chatSubtitle">Ask a question or describe what you want to build.</div>
+            </div>
+            <div class="chat-controls">
+              <div class="mode-toggle" role="group" aria-label="Conversation mode">
+                <button class="active" id="chatModeButton" type="button" onclick="setChatMode('chat')">Chat</button>
+                <button id="buildModeButton" type="button" onclick="setChatMode('task')">Build</button>
+              </div>
+              <select id="chatProvider" aria-label="LLM provider"><option value="">Default provider</option></select>
+              <button id="chatStopButton" type="button" class="button-danger" onclick="stopChatTask()" hidden>Stop</button>
+            </div>
+          </div>
+          <div class="chat-messages" id="chatMessages" role="log" aria-live="polite">
+            <div class="chat-welcome">
+              <div class="welcome-mark">A</div>
+              <h2>What would you like to do?</h2>
+              <p>Chat for answers and ideas, or switch to Build to work on a project and produce changes.</p>
+            </div>
+          </div>
+          <div class="chat-build-options" id="chatBuildOptions" hidden>
+            <div class="form-group">
+              <label for="chatProjectPath">Project folder</label>
+              <input type="text" id="chatProjectPath" placeholder="Optional existing local folder"/>
+            </div>
+            <div class="form-group" style="max-width:130px">
+              <label for="chatMaxTurns">Max turns</label>
+              <input type="number" id="chatMaxTurns" min="1" max="100" value="25"/>
+            </div>
+            <label style="margin:0 0 .55rem"><input type="checkbox" id="chatUseWorkflow" checked/> Plan task</label>
+          </div>
+          <div class="chat-task-status" id="chatTaskStatus" hidden></div>
+          <form class="chat-composer" id="chatComposer" onsubmit="sendChatMessage(event)">
+            <textarea id="chatInput" rows="2" placeholder="Message AMOS…" aria-label="Message AMOS"></textarea>
+            <button type="submit" id="chatSendButton">Send</button>
+          </form>
+          <div class="chat-footnote">Local-only workspace · Chat mode does not execute tools · Build mode can modify the selected project</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="dashboardView">
+      <div class="section-heading">
+        <div>
+          <h2>Workspace overview</h2>
+          <p class="muted">A live view of local task execution and saved knowledge.</p>
+        </div>
+        <button onclick="showView('tasksView', document.querySelector('[data-view=tasksView]'))">Create a task</button>
+      </div>
+      <div class="overview-grid">
+        <div class="overview-card"><div class="label">Total tasks</div><div class="value" id="overviewTasks">—</div></div>
+        <div class="overview-card"><div class="label">Running</div><div class="value" id="overviewRunning">—</div></div>
+        <div class="overview-card"><div class="label">Completed</div><div class="value" id="overviewCompleted">—</div></div>
+        <div class="overview-card"><div class="label">Saved memories</div><div class="value" id="overviewMemories">—</div></div>
+      </div>
+      <div class="panel">
+        <div class="section-heading">
+          <div><h2>System status</h2><p class="muted">AMOS runs locally and keeps configured credentials in the operating-system credential store.</p></div>
+          <span class="pill" id="healthDetails">Checking services…</span>
+        </div>
+        <div id="recentTasks" class="skill-grid"><div class="empty-state">Loading recent tasks…</div></div>
+      </div>
+    </section>
+
+    <section class="view" id="tasksView">
+    <div class="grid">
+      <div class="panel">
+        <h2>Create Task</h2>
+        <div class="form-group">
+          <label>Request</label>
+          <textarea id="userRequest" rows="4" placeholder="e.g. Create a Python calculator..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Max Turns</label>
+          <input type="number" id="maxTurns" value="25" min="1" max="100"/>
+        </div>
+        <div class="form-group">
+          <label for="projectPath">Project folder</label>
+          <input type="text" id="projectPath" placeholder="Optional local folder path"/>
+          <div class="helper-text">If empty, this task uses an isolated workspace. Choose a project folder to let AMOS inspect and edit that repository.</div>
+        </div>
+        <div class="form-group">
+          <label for="taskProvider">LLM provider</label>
+          <select id="taskProvider"><option value="">Use default / environment</option></select>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="useWorkflow" checked/> Use workflow planning</label>
+        </div>
+        <button id="createBtn" onclick="createTask()">Create Task</button>
+        <div id="statusMsg" style="margin-top: 1rem; color: #94a3b8; font-size: 0.875rem;"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Tasks</h2>
+        <ul class="task-list" id="taskList">
+          <li class="empty-state">No tasks yet</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel" id="taskDetail" style="display: none; margin-top: 1.5rem;">
+      <div class="task-detail-head">
+        <h2 id="detailTitle">Task Details</h2>
+        <span class="status" id="detailStatusBadge">pending</span>
+        <div class="task-detail-actions">
+          <button id="pauseBtn" class="button-warn" onclick="pauseTask()" disabled>Pause</button>
+          <button id="stopBtn" class="button-danger" onclick="stopTask()" disabled>Stop</button>
+          <button id="resumeBtn" class="button-ok" onclick="resumeTask()" disabled>Resume</button>
+        </div>
+      </div>
+
+      <!-- Workflow summary -->
+      <div class="workflow-summary" id="workflowSummary" style="display: none;">
+        <div class="summary-card">
+          <div class="label">Category</div>
+          <div class="value" id="summaryCategory">-</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Strategy</div>
+          <div class="value" id="summaryStrategy">-</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Step</div>
+          <div class="value" id="summaryStep">-</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Retries</div>
+          <div class="value" id="summaryRetries">0</div>
+        </div>
+      </div>
+
+      <div id="detailResponse" class="response-content"></div>
+
+      <div class="artifact-section" id="artifactSection" style="display: none;">
+        <h4>Generated Artifacts</h4>
+        <div id="artifactList"></div>
+      </div>
+
+      <div id="planPanel" class="workflow-panel" style="display: none;">
+        <h4>Execution Plan</h4>
+        <div id="planContent"></div>
+      </div>
+
+      <h3 style="margin-top: 1rem; color: #94a3b8;">Tool Activity & Events</h3>
+      <ul class="events-list" id="eventList">
+        <li class="empty-state">Loading events...</li>
+      </ul>
+    </div>
+    </section>
+
+    <section class="view" id="skillsView">
+      <div class="section-heading">
+        <div><h2>Available skills</h2><p class="muted">This list is built from registered runtime tools; it does not claim unavailable specialist agents.</p></div>
+        <button class="button-secondary" onclick="loadSkills()">Refresh</button>
+      </div>
+      <div id="skillGrid" class="skill-grid"><div class="empty-state">Loading available tools…</div></div>
+      <p class="helper-text" style="margin-top:1rem">Skills are existing tools the agent can invoke. Multi-agent collaboration and external service connectors are not enabled by this catalog.</p>
+    </section>
+
+    <!-- Memory Management Panel -->
+    <section class="view" id="memoryView">
+      <div class="section-heading">
+        <div>
+          <h2>Memory &amp; Knowledge</h2>
+          <p class="muted">Saved working, episodic, semantic, and procedural memories with document ingestion.</p>
+        </div>
+        <button class="button-secondary" onclick="loadMemories()">Refresh</button>
+      </div>
+
+      <div class="memory-stats">
+        <div class="stat-card"><div class="label">Total</div><div class="value" id="statTotal">-</div></div>
+        <div class="stat-card"><div class="label">Working</div><div class="value" id="statWorking">-</div></div>
+        <div class="stat-card"><div class="label">Episodic</div><div class="value" id="statEpisodic">-</div></div>
+        <div class="stat-card"><div class="label">Semantic</div><div class="value" id="statSemantic">-</div></div>
+        <div class="stat-card"><div class="label">Procedural</div><div class="value" id="statProcedural">-</div></div>
+      </div>
+
+      <div class="memory-grid">
+        <div class="memory-side">
+          <form class="panel" onsubmit="event.preventDefault(); createMemory();">
+            <h2>Create memory</h2>
+            <div class="form-group">
+              <label for="memType">Type</label>
+              <select id="memType">
+                <option value="working">Working</option>
+                <option value="episodic">Episodic</option>
+                <option value="semantic">Semantic</option>
+                <option value="procedural">Procedural</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="memContent">Content</label>
+              <textarea id="memContent" rows="3" placeholder="Enter memory content…"></textarea>
+            </div>
+            <button type="submit" style="width:100%">Create memory</button>
+          </form>
+
+          <form class="panel" onsubmit="event.preventDefault(); ingestDocument();">
+            <h2>Ingest document</h2>
+            <div class="form-group">
+              <label for="docFilename">Filename</label>
+              <input type="text" id="docFilename" placeholder="document.txt"/>
+            </div>
+            <div class="form-group">
+              <label for="docContent">Content</label>
+              <textarea id="docContent" rows="3" placeholder="Paste document text…"></textarea>
+            </div>
+            <button type="submit" class="button-secondary" style="width:100%">Ingest document</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="memory-search">
+            <input type="text" id="memSearch" placeholder="Search memories…" aria-label="Search memories" onkeypress="if(event.key==='Enter') searchMemories()"/>
+            <button class="button-secondary" onclick="searchMemories()">Search</button>
+          </div>
+          <ul class="memory-list" id="memoryList">
+            <li class="empty-state">No memories yet</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="settingsView">
+      <div class="section-heading">
+        <div><h2>LLM provider settings</h2><p class="muted">Configure hosted, local, and custom models without editing environment files.</p></div>
+      </div>
+      <div class="notice">API keys are stored in the operating-system credential manager, never in SQLite or browser storage. Anthropic uses its Messages API; listed providers use OpenAI-compatible chat endpoints where supported. Azure resource endpoints and Azure AI Foundry <code>/openai/v1</code> endpoints are supported.</div>
+      <div class="notice">The default provider is primary. Other providers with saved credentials (and Ollama) are tried as automatic fallbacks in the order shown. A provider selected for one task is tried first.</div>
+      <div class="settings-grid">
+        <form class="panel" id="providerForm" onsubmit="saveProvider(event)">
+          <h2 id="providerFormTitle">Add provider</h2>
+          <input type="hidden" id="providerId"/>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="providerName">Display name</label>
+              <input type="text" id="providerName" required maxlength="80" placeholder="My local model"/>
+            </div>
+            <div class="form-group">
+              <label for="providerType">Provider type</label>
+              <select id="providerType" required onchange="setProviderDefaults()"></select>
+            </div>
+            <div class="form-group full">
+              <label for="providerUrl">API base URL</label>
+              <input type="text" id="providerUrl" required maxlength="500" placeholder="http://localhost:11434/v1"/>
+            </div>
+            <div class="form-group full">
+              <label for="providerModel">Model name</label>
+              <input type="text" id="providerModel" required maxlength="160" placeholder="qwen3:8b"/>
+            </div>
+            <div class="form-group full">
+              <label for="providerKey">API key <span class="muted">(leave blank to keep saved key)</span></label>
+              <input type="password" id="providerKey" autocomplete="new-password" maxlength="4096" placeholder="Enter key; it is not shown again"/>
+            </div>
+            <div class="form-group full" id="providerApiVersionGroup" hidden>
+              <label for="providerApiVersion">Azure API version</label>
+              <input type="text" id="providerApiVersion" maxlength="80" value="2024-10-21" placeholder="2024-10-21"/>
+            </div>
+            <div class="form-group">
+              <label for="providerTemperature">Temperature</label>
+              <input type="number" id="providerTemperature" min="0" max="2" step="0.1" value="0.2"/>
+            </div>
+            <div class="form-group">
+              <label for="providerMaxTokens">Max response tokens</label>
+              <input type="number" id="providerMaxTokens" min="1" max="131072" placeholder="Provider default"/>
+            </div>
+            <div class="form-group">
+              <label for="providerTimeout">Timeout (seconds)</label>
+              <input type="number" id="providerTimeout" min="5" max="600" value="90"/>
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="providerDefault"/> Make default provider</label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">Save provider</button>
+            <button type="button" class="button-secondary" onclick="resetProviderForm()">Clear</button>
+          </div>
+          <div class="inline-status" id="providerStatus" role="status"></div>
+        </form>
+        <div class="panel">
+          <div class="section-heading"><h2>Saved providers</h2><button class="button-secondary" onclick="loadProviders()">Refresh</button></div>
+          <div id="providerList" class="provider-grid"><div class="empty-state">Loading providers…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="credentialsView">
+      <div class="section-heading">
+        <div><h2>Credentials</h2><p class="muted">Manage secrets where they belong. AMOS never shows a saved key again.</p></div>
+      </div>
+      <div class="notice">Secrets are stored in the operating-system credential manager, not SQLite or browser storage. Enter or replace credentials on the provider, integration, or MCP configuration page.</div>
+      <div class="overview-grid">
+        <div class="panel"><h3>LLM providers</h3><div class="metric" id="credentialProviderCount">—</div><p class="muted">Saved provider configurations</p><button onclick="showView('settingsView', document.querySelector('button[data-view=settingsView]'))">Manage providers</button></div>
+        <div class="panel"><h3>Integrations</h3><div class="metric" id="credentialIntegrationCount">—</div><p class="muted">Saved service credentials</p><button onclick="showView('integrationsView', document.querySelector('button[data-view=integrationsView]'))">Manage integrations</button></div>
+        <div class="panel"><h3>MCP servers</h3><div class="metric" id="credentialMcpCount">—</div><p class="muted">Saved server credentials</p><button onclick="showView('mcpView', document.querySelector('button[data-view=mcpView]'))">Manage MCP servers</button></div>
+      </div>
+      <div class="inline-status" id="credentialStatus" role="status"></div>
+    </section>
+
+    <section class="view" id="executionView">
+      <div class="section-heading">
+        <div><h2>Execution</h2><p class="muted">Control task limits, retry behavior, timeouts, and local concurrency.</p></div>
+      </div>
+      <div class="notice">Tasks beyond the configured concurrency limit are rejected with a clear message; AMOS does not silently queue work.</div>
+      <form class="panel" id="executionSettingsForm" onsubmit="saveAppSettings(event)">
+        <div class="form-grid">
+          <div class="form-group"><label for="executionMaxTurns">Maximum agent turns per task</label><input id="executionMaxTurns" type="number" min="1" max="100" required/></div>
+          <div class="form-group"><label for="executionRetries">Retries after rate limits</label><input id="executionRetries" type="number" min="0" max="10" required/></div>
+          <div class="form-group"><label for="executionTimeout">Environment-default provider timeout (seconds)</label><input id="executionTimeout" type="number" min="5" max="600" required/><small class="muted">Saved providers use their individual timeout setting.</small></div>
+          <div class="form-group"><label for="executionConcurrency">Maximum concurrent tasks</label><input id="executionConcurrency" type="number" min="1" max="8" required/></div>
+        </div>
+        <div class="form-actions"><button type="submit">Save execution settings</button></div>
+        <div class="inline-status" id="executionSettingsStatus" role="status"></div>
+      </form>
+    </section>
+
+    <section class="view" id="permissionsView">
+      <div class="section-heading">
+        <div><h2>Permissions</h2><p class="muted">Choose whether Build tasks can use external tools and MCP servers.</p></div>
+      </div>
+      <div class="notice">The shell policy does not provide interactive approval prompts. “Block unrecognized shell commands” rejects commands that are not on the safe-command list; project file edits remain available. Connected integrations use the permissions granted by their own tokens.</div>
+      <form class="panel" id="permissionSettingsForm" onsubmit="saveAppSettings(event)">
+        <div class="form-group">
+          <label for="permissionShellPolicy">Shell command policy</label>
+          <select id="permissionShellPolicy">
+            <option value="yolo">Allow shell commands (current default)</option>
+            <option value="never">Block unrecognized shell commands</option>
+          </select>
+        </div>
+        <div class="form-group"><label><input type="checkbox" id="permissionIntegrations"/> Allow saved integrations in Build tasks</label></div>
+        <div class="form-group"><label><input type="checkbox" id="permissionMcp"/> Allow enabled MCP servers in Build tasks</label></div>
+        <div class="form-actions"><button type="submit">Save permissions</button></div>
+        <div class="inline-status" id="permissionSettingsStatus" role="status"></div>
+      </form>
+    </section>
+
+    <section class="view" id="storageView">
+      <div class="section-heading">
+        <div><h2>Storage</h2><p class="muted">Choose where isolated task workspaces are created.</p></div>
+      </div>
+      <div class="notice">Leave the path blank to use the repository’s local <code>workspace</code> folder. Selecting a project in Build mode continues to use that project instead.</div>
+      <form class="panel" id="storageSettingsForm" onsubmit="saveAppSettings(event)">
+        <div class="form-group"><label for="storageWorkspaceRoot">Workspace root folder</label><input id="storageWorkspaceRoot" type="text" maxlength="1000" placeholder="Blank uses the default local workspace"/></div>
+        <div class="form-actions"><button type="submit">Save storage settings</button></div>
+        <div class="inline-status" id="storageSettingsStatus" role="status"></div>
+      </form>
+    </section>
+
+    <section class="view" id="integrationsView">
+      <div class="section-heading">
+        <div><h2>Integrations & credentials</h2><p class="muted">Connect agent tools to your authorized service accounts.</p></div>
+      </div>
+      <div class="notice">Credentials are kept in the OS credential store and are never returned by the API. Saved integrations become available as task tools; actions are performed using the permissions granted to each token.</div>
+      <div class="settings-grid">
+        <form class="panel" id="integrationForm" onsubmit="saveIntegration(event)">
+          <h2 id="integrationFormTitle">Add integration</h2>
+          <input type="hidden" id="integrationId"/>
+          <div class="form-group"><label for="integrationName">Display name</label><input type="text" id="integrationName" required maxlength="80" placeholder="Work GitHub"/></div>
+          <div class="form-group"><label for="integrationService">Service</label>
+            <select id="integrationService" onchange="setIntegrationDefaults()">
+              <option value="github">GitHub</option><option value="slack">Slack</option>
+              <option value="slack-webhook">Slack webhook</option><option value="notion">Notion</option>
+              <option value="vercel">Vercel</option><option value="google-calendar">Google Calendar</option>
+              <option value="resend">Resend email</option>
+              <option value="tavily">Tavily</option><option value="custom">Custom API</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="integrationUrl">API base URL</label><input type="text" id="integrationUrl" maxlength="500" placeholder="Set automatically for standard services"/></div>
+          <div class="form-group"><label for="integrationServiceOption" id="integrationServiceOptionLabel">Service configuration</label><input type="text" id="integrationServiceOption" maxlength="320"/></div>
+          <div class="form-grid" id="integrationVercelOptions" hidden>
+            <div class="form-group"><label for="integrationVercelTeamId">Vercel team ID (optional)</label><input type="text" id="integrationVercelTeamId" maxlength="320" placeholder="team_..."/></div>
+            <div class="form-group"><label for="integrationVercelProjectId">Existing Vercel project ID (optional)</label><input type="text" id="integrationVercelProjectId" maxlength="320" placeholder="prj_..."/></div>
+          </div>
+          <div class="muted" id="integrationVercelHelp" hidden>Use an existing project ID with a project-scoped token. Creating a project requires permission in the selected Vercel account/team. A full-account token targeting a team also needs that team's ID.</div>
+          <div id="integrationGoogleOAuthOptions" hidden>
+            <div class="form-group"><label for="integrationGoogleOAuthClientId">Google OAuth client ID</label><input type="text" id="integrationGoogleOAuthClientId" maxlength="500" autocomplete="off"/></div>
+            <div class="form-group"><label for="integrationGoogleRefreshToken">Google OAuth refresh token <span class="muted">(blank keeps saved value)</span></label><input type="password" id="integrationGoogleRefreshToken" autocomplete="new-password" maxlength="4096"/></div>
+            <div class="form-group"><label for="integrationGoogleOAuthClientSecret">Google OAuth client secret <span class="muted">(blank keeps saved value)</span></label><input type="password" id="integrationGoogleOAuthClientSecret" autocomplete="new-password" maxlength="4096"/></div>
+            <div class="muted">Refresh credentials are stored in the OS credential store. AMOS automatically renews the access token before it expires. For existing OAuth credentials, enter the client ID, refresh token, and client secret from the same Google OAuth client.</div>
+          </div>
+          <div class="form-group"><label for="integrationCredential" id="integrationCredentialLabel">Token / API key <span class="muted">(blank keeps saved value)</span></label><input type="password" id="integrationCredential" autocomplete="new-password" maxlength="4096"/></div>
+          <div class="form-grid">
+            <div class="form-group"><label for="integrationAuthHeader">Custom auth header</label><input type="text" id="integrationAuthHeader" maxlength="80" value="Authorization"/></div>
+            <div class="form-group"><label for="integrationAuthPrefix">Custom auth prefix</label><input type="text" id="integrationAuthPrefix" maxlength="80" value="Bearer "/></div>
+          </div>
+          <div class="form-group"><label for="integrationNotes">Notes</label><textarea id="integrationNotes" rows="2" maxlength="500" placeholder="Optional, non-secret notes"></textarea></div>
+          <div class="form-actions"><button type="submit">Save integration</button><button type="button" class="button-secondary" onclick="resetIntegrationForm()">Clear</button></div>
+          <div class="inline-status" id="integrationStatus" role="status"></div>
+        </form>
+        <div class="panel">
+          <div class="section-heading"><h2>Saved integrations</h2><button class="button-secondary" onclick="loadIntegrations()">Refresh</button></div>
+          <div id="integrationList" class="integration-grid"><div class="empty-state">Loading integrations…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="mcpView">
+      <div class="section-heading">
+        <div><h2>MCP servers</h2><p class="muted">Connect agent tools exposed by Model Context Protocol servers.</p></div>
+      </div>
+      <div class="notice">MCP server commands run locally as your user. Only add commands and server URLs you trust. Credentials are stored in the OS credential manager and injected only when the server starts.</div>
+      <div class="settings-grid">
+        <form class="panel" id="mcpForm" onsubmit="saveMcpServer(event)">
+          <h2 id="mcpFormTitle">Add MCP server</h2>
+          <input type="hidden" id="mcpServerId"/>
+          <div class="form-group"><label for="mcpName">Display name</label><input type="text" id="mcpName" required maxlength="80" placeholder="Local tools"/></div>
+          <div class="form-group"><label for="mcpTransport">Transport</label>
+            <select id="mcpTransport" onchange="setMcpTransport()"><option value="stdio">Local process (stdio)</option><option value="http">Remote server (HTTP)</option></select>
+          </div>
+          <div class="form-group mcp-stdio"><label for="mcpCommand">Command</label><input type="text" id="mcpCommand" placeholder="uvx"/></div>
+          <div class="form-group mcp-stdio"><label for="mcpArgs">Arguments (one per line)</label><textarea id="mcpArgs" rows="3" placeholder="mcp-server-package"></textarea></div>
+          <div class="form-group mcp-http" hidden><label for="mcpUrl">Server URL</label><input type="text" id="mcpUrl" placeholder="https://mcp.example.com/mcp"/></div>
+          <div class="form-group mcp-http" hidden><label for="mcpHttpTransport">HTTP transport</label><select id="mcpHttpTransport"><option value="streamable_http">Streamable HTTP</option><option value="sse">Server-Sent Events</option></select></div>
+          <div class="form-group"><label for="mcpCredential">Token <span class="muted">(blank keeps saved value)</span></label><input type="password" id="mcpCredential" autocomplete="new-password" maxlength="4096"/></div>
+          <div class="form-grid mcp-http" hidden>
+            <div class="form-group"><label for="mcpCredentialHeader">Credential header</label><input type="text" id="mcpCredentialHeader" value="Authorization" maxlength="80"/></div>
+            <div class="form-group"><label for="mcpCredentialPrefix">Credential prefix</label><input type="text" id="mcpCredentialPrefix" value="Bearer " maxlength="80"/></div>
+          </div>
+          <div class="form-group mcp-stdio"><label for="mcpCredentialEnv">Credential environment variable</label><input type="text" id="mcpCredentialEnv" value="MCP_API_KEY" maxlength="80"/></div>
+          <div class="form-group"><label for="mcpTimeout">Startup timeout (seconds)</label><input type="number" id="mcpTimeout" value="10" min="1" max="120"/></div>
+          <div class="form-group"><label><input type="checkbox" id="mcpEnabled" checked/> Enable for agent tasks</label></div>
+          <div class="form-actions"><button type="submit">Save server</button><button type="button" class="button-secondary" onclick="resetMcpForm()">Clear</button></div>
+          <div class="inline-status" id="mcpStatus" role="status"></div>
+        </form>
+        <div class="panel">
+          <div class="section-heading"><h2>Configured servers</h2><button class="button-secondary" onclick="loadMcpServers()">Refresh</button></div>
+          <div id="mcpServerList" class="integration-grid"><div class="empty-state">Loading MCP servers…</div></div>
+        </div>
+      </div>
+    </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api/v1';
+    const INTEGRATION_BASES = {
+      github: 'https://api.github.com',
+      slack: 'https://slack.com/api',
+      'slack-webhook': 'https://hooks.slack.com',
+      notion: 'https://api.notion.com/v1',
+      vercel: 'https://api.vercel.com',
+      'google-calendar': 'https://www.googleapis.com/calendar/v3',
+      resend: 'https://api.resend.com',
+      tavily: 'https://api.tavily.com',
+      custom: '',
+    };
+    let providerCatalog = [];
+    let currentTaskId = null;
+    let currentChatTaskId = null;
+    let eventSource = null;
+    let currentTaskUsesWorkflow = false;
+    let chatMode = 'chat';
+    let currentConversationId = null;
+    let chatMessages = [];
+    let conversationTasks = [];
+    let initialConversationRestored = false;
+    let appSettings = null;
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, options);
+      const contentType = response.headers.get('content-type') || '';
+      const payload = contentType.includes('application/json')
+        ? await response.json()
+        : await response.text();
+      if (!response.ok) {
+        const detail = payload && typeof payload === 'object' ? payload.detail : payload;
+        throw new Error(detail || `Request failed (${response.status})`);
+      }
+      return payload;
+    }
+
+    function showView(viewId, button) {
+      document.body.classList.toggle('chat-screen-active', viewId === 'chatView');
+      document.querySelectorAll('.view').forEach(view => {
+        view.classList.toggle('active', view.id === viewId);
+      });
+      document.querySelectorAll('.main-nav button').forEach(navButton => {
+        navButton.classList.toggle('active', navButton === button);
+      });
+      if (viewId === 'chatView') loadChatConversations();
+      if (viewId === 'dashboardView') loadDashboard();
+      if (viewId === 'skillsView') loadSkills();
+      if (viewId === 'settingsView') loadProviders();
+      if (viewId === 'credentialsView') loadCredentialSummary();
+      if (viewId === 'integrationsView') loadIntegrations();
+      if (viewId === 'mcpView') loadMcpServers();
+      if (['executionView', 'permissionsView', 'storageView'].includes(viewId)) loadAppSettings();
+      if (viewId === 'memoryView') loadMemories();
+    }
+
+    function renderAppSettings(settings) {
+      appSettings = settings;
+      document.getElementById('executionMaxTurns').value = settings.execution.max_turns;
+      document.getElementById('executionRetries').value = settings.execution.retry_count;
+      document.getElementById('executionTimeout').value = settings.execution.timeout_seconds;
+      document.getElementById('executionConcurrency').value = settings.execution.max_concurrent_tasks;
+      document.getElementById('permissionShellPolicy').value = settings.permissions.shell_policy;
+      document.getElementById('permissionIntegrations').checked = settings.permissions.allow_integrations;
+      document.getElementById('permissionMcp').checked = settings.permissions.allow_mcp;
+      document.getElementById('storageWorkspaceRoot').value = settings.storage.workspace_root;
+    }
+
+    async function loadAppSettings() {
+      try {
+        renderAppSettings(await apiRequest(`${API_BASE}/settings/app`));
+      } catch (error) {
+        document.getElementById('executionSettingsStatus').textContent = error.message;
+      }
+    }
+
+    async function saveAppSettings(event) {
+      event.preventDefault();
+      const activeView = event.target.closest('.view').id;
+      const statusId = {
+        executionView: 'executionSettingsStatus',
+        permissionsView: 'permissionSettingsStatus',
+        storageView: 'storageSettingsStatus',
+      }[activeView];
+      const status = document.getElementById(statusId);
+      status.textContent = 'Saving…';
+      const settings = {
+        execution: {
+          max_turns: Number(document.getElementById('executionMaxTurns').value),
+          retry_count: Number(document.getElementById('executionRetries').value),
+          timeout_seconds: Number(document.getElementById('executionTimeout').value),
+          max_concurrent_tasks: Number(document.getElementById('executionConcurrency').value),
+        },
+        permissions: {
+          shell_policy: document.getElementById('permissionShellPolicy').value,
+          allow_integrations: document.getElementById('permissionIntegrations').checked,
+          allow_mcp: document.getElementById('permissionMcp').checked,
+        },
+        storage: {
+          workspace_root: document.getElementById('storageWorkspaceRoot').value.trim(),
+        },
+      };
+      try {
+        renderAppSettings(await apiRequest(`${API_BASE}/settings/app`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings),
+        }));
+        status.textContent = 'Settings saved.';
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+
+    async function loadCredentialSummary() {
+      const status = document.getElementById('credentialStatus');
+      status.textContent = 'Loading credential status…';
+      try {
+        const [providers, integrations, servers] = await Promise.all([
+          apiRequest(`${API_BASE}/settings/providers`),
+          apiRequest(`${API_BASE}/settings/integrations`),
+          apiRequest(`${API_BASE}/settings/mcp-servers`),
+        ]);
+        document.getElementById('credentialProviderCount').textContent =
+          `${providers.providers.length} saved · ${providers.providers.filter(item => item.has_api_key).length} keys stored`;
+        document.getElementById('credentialIntegrationCount').textContent =
+          `${integrations.integrations.length} saved · ${integrations.integrations.filter(item => item.has_credential).length} credentials`;
+        document.getElementById('credentialMcpCount').textContent =
+          `${servers.servers.length} saved · ${servers.servers.filter(item => item.has_credential).length} credentials`;
+        status.textContent = 'Only credential status is shown here; secret values are never returned.';
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+
+    function setChatMode(mode) {
+      chatMode = mode;
+      const isBuild = mode === 'task';
+      document.getElementById('chatModeButton').classList.toggle('active', !isBuild);
+      document.getElementById('buildModeButton').classList.toggle('active', isBuild);
+      document.getElementById('chatBuildOptions').hidden = !isBuild;
+      document.getElementById('chatSubtitle').textContent = isBuild
+        ? 'Build mode can use tools and modify the selected project folder.'
+        : 'Ask a question or explore an idea. Tools are disabled in Chat mode.';
+      document.getElementById('chatInput').placeholder = isBuild
+        ? 'Describe the change or task you want AMOS to complete…'
+        : 'Ask AMOS anything…';
+    }
+
+    function newChat() {
+      currentConversationId = crypto.randomUUID
+        ? crypto.randomUUID()
+        : `conversation-${Date.now()}`;
+      chatMessages = [];
+      currentChatTaskId = null;
+      document.getElementById('chatTitle').textContent = 'New conversation';
+      document.getElementById('chatProjectPath').value = '';
+      document.getElementById('chatTaskStatus').hidden = true;
+      document.getElementById('chatTaskStatus').textContent = '';
+      setChatMode('chat');
+      renderChatMessages();
+      renderConversationList();
+      document.getElementById('chatInput').focus();
+    }
+
+    function renderChatMessages() {
+      const container = document.getElementById('chatMessages');
+      container.innerHTML = '';
+      if (!chatMessages.length) {
+        container.innerHTML = `
+          <div class="chat-welcome">
+            <div class="welcome-mark">A</div>
+            <h2>What would you like to do?</h2>
+            <p>Chat for answers and ideas, or switch to Build to work on a project and produce changes.</p>
+          </div>`;
+        return;
+      }
+      chatMessages.forEach(message => {
+        const row = document.createElement('div');
+        row.className = `chat-message ${message.role}${message.pending ? ' pending' : ''}${message.error ? ' error' : ''}`;
+        const avatar = document.createElement('div');
+        avatar.className = 'chat-avatar';
+        avatar.textContent = message.role === 'user' ? 'You' : 'A';
+        const bubble = document.createElement('div');
+        bubble.className = 'chat-bubble';
+        bubble.textContent = message.content;
+        if (message.role === 'user') row.append(bubble, avatar);
+        else row.append(avatar, bubble);
+        container.appendChild(row);
+      });
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendChatMessage(event) {
+      event.preventDefault();
+      const input = document.getElementById('chatInput');
+      const message = input.value.trim();
+      if (!message) return;
+      if (!currentConversationId) newChat();
+
+      const history = chatMessages
+        .filter(item => !item.pending && !item.error &&
+          (item.role === 'user' || item.role === 'assistant'))
+        .slice(-20)
+        .map(item => ({ role: item.role, content: item.content }));
+      chatMessages.push({ role: 'user', content: message });
+      const responseIndex = chatMessages.push({
+        role: 'assistant',
+        content: chatMode === 'task' ? 'Starting your task…' : 'Thinking…',
+        pending: true,
+      }) - 1;
+      input.value = '';
+      document.getElementById('chatSendButton').disabled = true;
+      document.getElementById('newConversationButton').disabled = true;
+      document.getElementById('chatTaskStatus').hidden = false;
+      document.getElementById('chatTaskStatus').textContent =
+        chatMode === 'task' ? 'Preparing task…' : 'Waiting for a response…';
+      document.getElementById('chatTitle').textContent =
+        message.length > 42 ? `${message.slice(0, 42)}…` : message;
+      renderChatMessages();
+      renderConversationList();
+
+      const payload = {
+        user_request: message,
+        mode: chatMode,
+        conversation_id: currentConversationId,
+        chat_history: history,
+        provider_id: document.getElementById('chatProvider').value || null,
+        use_workflow: chatMode === 'task' && document.getElementById('chatUseWorkflow').checked,
+        max_turns: chatMode === 'task'
+          ? Number(document.getElementById('chatMaxTurns').value) || 25
+          : 4,
+        project_path: chatMode === 'task'
+          ? document.getElementById('chatProjectPath').value.trim() || null
+          : null,
+      };
+
+      try {
+        const task = await apiRequest(`${API_BASE}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        currentChatTaskId = task.id;
+        document.getElementById('chatStopButton').hidden = false;
+        await waitForChatTask(task.id, responseIndex);
+      } catch (error) {
+        chatMessages[responseIndex] = {
+          role: 'assistant',
+          content: `Could not complete the request: ${error.message}`,
+          error: true,
+        };
+        document.getElementById('chatTaskStatus').textContent = error.message;
+        renderChatMessages();
+      } finally {
+        document.getElementById('chatSendButton').disabled = false;
+        document.getElementById('newConversationButton').disabled = false;
+        document.getElementById('chatStopButton').hidden = !currentChatTaskId;
+        await loadChatConversations();
+      }
+    }
+
+    async function waitForChatTask(taskId, responseIndex) {
+      const status = document.getElementById('chatTaskStatus');
+      const stream = new EventSource(
+        `${API_BASE}/tasks/${encodeURIComponent(taskId)}/stream`,
+      );
+      const seenEvents = new Set();
+      let streamedText = '';
+      let latestActivity = '';
+      stream.onmessage = event => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.event_id && seenEvents.has(data.event_id)) return;
+          if (data.event_id) seenEvents.add(data.event_id);
+          if (data.event_type === 'agent.message' && data.payload?.content) {
+            streamedText = data.payload.partial
+              ? streamedText + data.payload.content
+              : data.payload.content;
+            chatMessages[responseIndex].content = streamedText;
+            renderChatMessages();
+          } else if (data.event_type === 'tool.started') {
+            latestActivity = `Using ${data.payload?.tool_name || 'a tool'}`;
+          } else if (data.event_type === 'tool.completed') {
+            latestActivity = `Finished ${data.payload?.tool_name || 'a tool'}`;
+          } else if (data.event_type === 'tool.failed') {
+            latestActivity = `Tool failed: ${data.payload?.tool_name || 'unknown'}`;
+          }
+        } catch (error) {
+          console.error('Could not process task stream event.', error);
+        }
+      };
+      stream.onerror = () => {
+        latestActivity = 'Reconnecting live updates';
+      };
+
+      try {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const task = await apiRequest(`${API_BASE}/tasks/${encodeURIComponent(taskId)}`);
+          const modeLabel = task.mode === 'chat' ? 'Chat' : 'Build';
+          status.textContent = `${task.status.replaceAll('_', ' ')} · ${modeLabel} task${latestActivity ? ` · ${latestActivity}` : ''}`;
+          if (['completed', 'failed', 'cancelled'].includes(task.status)) {
+            const response = task.final_response || task.error ||
+              (task.status === 'cancelled' ? 'Task stopped.' : 'The task ended without a response.');
+            chatMessages[responseIndex] = {
+              role: 'assistant',
+              content: response,
+              error: task.status !== 'completed',
+            };
+            renderChatMessages();
+            document.getElementById('chatStopButton').hidden = true;
+            currentChatTaskId = null;
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        throw new Error('Task is still running. You can find it in Tasks and stop it there.');
+      } finally {
+        stream.close();
+      }
+    }
+
+    async function loadChatConversations() {
+      try {
+        const tasks = await apiRequest(`${API_BASE}/tasks`);
+        conversationTasks = tasks.filter(task => task.conversation_id);
+        renderConversationList();
+        if (!initialConversationRestored && !currentConversationId) {
+          initialConversationRestored = true;
+          const latest = conversationTasks[0];
+          if (latest) {
+            await openConversation({
+              id: latest.conversation_id,
+              entries: conversationTasks
+                .filter(task => task.conversation_id === latest.conversation_id)
+                .sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
+            });
+          }
+        }
+      } catch (error) {
+        document.getElementById('conversationList').textContent = error.message;
+      }
+    }
+
+    function renderConversationList() {
+      const list = document.getElementById('conversationList');
+      const tasks = conversationTasks;
+      const grouped = new Map();
+      tasks.forEach(task => {
+        if (!grouped.has(task.conversation_id)) grouped.set(task.conversation_id, []);
+        grouped.get(task.conversation_id).push(task);
+      });
+      const conversations = Array.from(grouped.entries())
+        .map(([id, entries]) => ({
+          id,
+          entries: entries.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
+        }))
+        .sort((a, b) => new Date(b.entries[b.entries.length - 1].created_at) -
+          new Date(a.entries[a.entries.length - 1].created_at));
+      list.innerHTML = '';
+      if (!conversations.length) {
+        list.innerHTML = '<div class="muted">Your conversations will appear here.</div>';
+        return;
+      }
+      conversations.slice(0, 30).forEach(conversation => {
+        const last = conversation.entries[conversation.entries.length - 1];
+        const button = document.createElement('button');
+        button.className = `conversation-item${conversation.id === currentConversationId ? ' active' : ''}`;
+        button.textContent = last.user_request;
+        const subtitle = document.createElement('small');
+        subtitle.textContent = `${conversation.entries.length} message${conversation.entries.length === 1 ? '' : 's'} · ${last.status}`;
+        button.appendChild(subtitle);
+        button.addEventListener('click', () => openConversation(conversation));
+        list.appendChild(button);
+      });
+    }
+
+    async function openConversation(conversation) {
+      try {
+        conversation.entries = await Promise.all(conversation.entries.map(task =>
+          apiRequest(`${API_BASE}/tasks/${encodeURIComponent(task.id)}`)
+        ));
+      } catch (error) {
+        document.getElementById('chatTaskStatus').hidden = false;
+        document.getElementById('chatTaskStatus').textContent = error.message;
+        return;
+      }
+      currentConversationId = conversation.id;
+      chatMessages = [];
+      conversation.entries.forEach(task => {
+        chatMessages.push({ role: 'user', content: task.user_request });
+        if (task.final_response || task.error) {
+          chatMessages.push({
+            role: 'assistant',
+            content: task.final_response || task.error,
+            error: task.status !== 'completed',
+          });
+        } else {
+          chatMessages.push({
+            role: 'assistant',
+            content: `Task ${task.status.replaceAll('_', ' ')}. Open Tasks to manage it.`,
+            pending: true,
+          });
+        }
+      });
+      const last = conversation.entries[conversation.entries.length - 1];
+      document.getElementById('chatTitle').textContent =
+        last.user_request.length > 42 ? `${last.user_request.slice(0, 42)}…` : last.user_request;
+      document.getElementById('chatTaskStatus').hidden = true;
+      setChatMode(last.mode === 'chat' ? 'chat' : 'task');
+      document.getElementById('chatProjectPath').value = last.project_path || '';
+      renderChatMessages();
+      renderConversationList();
+    }
+
+    async function stopChatTask() {
+      if (!currentChatTaskId) return;
+      try {
+        await apiRequest(`${API_BASE}/tasks/${encodeURIComponent(currentChatTaskId)}/stop`, {
+          method: 'POST',
+        });
+        document.getElementById('chatTaskStatus').textContent = 'Stopping task…';
+      } catch (error) {
+        document.getElementById('chatTaskStatus').textContent = error.message;
+      }
+    }
+
+    async function loadDashboard() {
+      try {
+        const [health, tasks, memoryStats] = await Promise.all([
+          apiRequest('/health'),
+          apiRequest(`${API_BASE}/tasks`),
+          apiRequest(`${API_BASE}/memory/stats`)
+        ]);
+        document.getElementById('serverStatus').textContent =
+          health.status === 'healthy' ? 'Online' : 'Degraded';
+        document.getElementById('healthDetails').textContent =
+          `Backend ${health.status} · Database ${health.database} · Workspace ${health.workspace}`;
+        document.getElementById('overviewMemories').textContent =
+          memoryStats.total_memories || 0;
+        renderTaskOverview(tasks);
+      } catch (error) {
+        document.getElementById('serverStatus').textContent = 'Offline';
+        document.getElementById('healthDetails').textContent = error.message;
+      }
+    }
+
+    function renderTaskOverview(tasks) {
+      document.getElementById('overviewTasks').textContent = tasks.length;
+      document.getElementById('overviewRunning').textContent =
+        tasks.filter(task => task.status === 'running').length;
+      document.getElementById('overviewCompleted').textContent =
+        tasks.filter(task => task.status === 'completed').length;
+      const recent = document.getElementById('recentTasks');
+      const latest = tasks.slice(0, 4);
+      recent.innerHTML = latest.length ? '' : '<div class="empty-state">No tasks yet. Create one to get started.</div>';
+      latest.forEach(task => {
+        const card = document.createElement('button');
+        card.className = 'task-item';
+        card.style.textAlign = 'left';
+        card.innerHTML = `<div class="title">${escapeHtml(task.user_request)}</div><div class="meta">${escapeHtml(task.status)} · ${new Date(task.created_at).toLocaleString()}</div>`;
+        card.addEventListener('click', () => {
+          showView('tasksView', document.querySelector('[data-view="tasksView"]'));
+          selectTask(task.id);
+        });
+        recent.appendChild(card);
+      });
+    }
+
+    async function loadSkills() {
+      const grid = document.getElementById('skillGrid');
+      try {
+        const skills = await apiRequest(`${API_BASE}/skills`);
+        grid.innerHTML = '';
+        if (!skills.length) {
+          grid.innerHTML = '<div class="empty-state">No tools are currently registered.</div>';
+          return;
+        }
+        skills.forEach(skill => {
+          const card = document.createElement('article');
+          card.className = 'skill-card';
+          card.innerHTML = `<h3>${escapeHtml(skill.name)}</h3><div class="muted">${escapeHtml(skill.description)}</div><div class="skill-meta"><span class="pill">${escapeHtml(skill.category)}</span><span class="pill ${skill.permission === 'none' ? 'good' : 'warn'}">${escapeHtml(skill.permission)} permission</span></div>`;
+          grid.appendChild(card);
+        });
+      } catch (error) {
+        grid.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function setFormStatus(elementId, message, isError = false) {
+      const element = document.getElementById(elementId);
+      element.textContent = message;
+      element.style.color = isError ? '#fca5a5' : '#9fe3bd';
+    }
+
+    async function loadProviderCatalog() {
+      const { providers } = await apiRequest(`${API_BASE}/settings/provider-catalog`);
+      providerCatalog = providers;
+      const select = document.getElementById('providerType');
+      select.innerHTML = '';
+      providers.forEach(provider => {
+        const option = document.createElement('option');
+        option.value = provider.id;
+        option.textContent = provider.name;
+        select.appendChild(option);
+      });
+      if (providers.some(provider => provider.id === 'ollama')) {
+        select.value = 'ollama';
+      }
+      setProviderDefaults(true);
+    }
+
+    function setProviderDefaults(force = false) {
+      const type = document.getElementById('providerType').value;
+      const url = document.getElementById('providerUrl');
+      const selected = providerCatalog.find(provider => provider.id === type);
+      const defaultUrls = providerCatalog.map(provider => provider.base_url).filter(Boolean);
+      const defaultModels = providerCatalog.map(provider => provider.default_model).filter(Boolean);
+      if (selected && (force || !url.value.trim() || defaultUrls.includes(url.value.trim()))) {
+        url.value = selected.base_url;
+      }
+      const model = document.getElementById('providerModel');
+      if (selected && selected.default_model && (!model.value.trim() || defaultModels.includes(model.value.trim()))) {
+        model.value = selected.default_model;
+      }
+      const name = document.getElementById('providerName');
+      const knownNames = providerCatalog.map(provider => provider.name);
+      if (selected && (!name.value.trim() || knownNames.includes(name.value.trim()))) {
+        name.value = selected.name;
+      }
+      const azure = type === 'azure-openai';
+      document.getElementById('providerApiVersionGroup').hidden = !azure;
+      document.getElementById('providerKey').required = Boolean(selected && selected.requires_api_key && !document.getElementById('providerId').value);
+    }
+
+    function providerPayload() {
+      const maxTokens = document.getElementById('providerMaxTokens').value;
+      const apiKey = document.getElementById('providerKey').value;
+      const payload = {
+        name: document.getElementById('providerName').value.trim(),
+        provider_type: document.getElementById('providerType').value,
+        base_url: document.getElementById('providerUrl').value.trim(),
+        model_name: document.getElementById('providerModel').value.trim(),
+        api_version: document.getElementById('providerApiVersion').value.trim() || null,
+        temperature: Number(document.getElementById('providerTemperature').value),
+        max_tokens: maxTokens ? Number(maxTokens) : null,
+        timeout_seconds: Number(document.getElementById('providerTimeout').value),
+        is_default: document.getElementById('providerDefault').checked,
+      };
+      if (apiKey) payload.api_key = apiKey;
+      return payload;
+    }
+
+    function resetProviderForm() {
+      document.getElementById('providerForm').reset();
+      document.getElementById('providerId').value = '';
+      document.getElementById('providerFormTitle').textContent = 'Add provider';
+      document.getElementById('providerType').value = 'ollama';
+      document.getElementById('providerApiVersion').value = '2024-10-21';
+      document.getElementById('providerTemperature').value = '0.2';
+      document.getElementById('providerTimeout').value = '90';
+      setProviderDefaults();
+      setFormStatus('providerStatus', '');
+    }
+
+    function editProvider(provider) {
+      document.getElementById('providerId').value = provider.provider_id;
+      document.getElementById('providerFormTitle').textContent = 'Edit provider';
+      document.getElementById('providerName').value = provider.name;
+      document.getElementById('providerType').value = provider.provider_type;
+      document.getElementById('providerUrl').value = provider.base_url;
+      document.getElementById('providerModel').value = provider.model_name;
+      document.getElementById('providerKey').value = '';
+      document.getElementById('providerTemperature').value = provider.temperature;
+      document.getElementById('providerMaxTokens').value = provider.max_tokens || '';
+      document.getElementById('providerTimeout').value = provider.timeout_seconds;
+      document.getElementById('providerDefault').checked = provider.is_default;
+      document.getElementById('providerApiVersion').value = provider.api_version || '2024-10-21';
+      setProviderDefaults();
+      document.getElementById('providerUrl').value = provider.base_url;
+      document.getElementById('providerKey').required = !provider.has_api_key && provider.provider_type !== 'ollama';
+      setFormStatus('providerStatus', 'Editing saved provider. A blank API key keeps the existing key.');
+      document.getElementById('providerForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function saveProvider(event) {
+      event.preventDefault();
+      const id = document.getElementById('providerId').value;
+      const payload = providerPayload();
+      try {
+        const path = id
+          ? `${API_BASE}/settings/providers/${encodeURIComponent(id)}`
+          : `${API_BASE}/settings/providers`;
+        await apiRequest(path, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        document.getElementById('providerKey').value = '';
+        resetProviderForm();
+        setFormStatus('providerStatus', 'Provider saved securely.');
+        await loadProviders();
+      } catch (error) {
+        setFormStatus('providerStatus', error.message, true);
+      }
+    }
+
+    async function deleteProvider(provider) {
+      if (!confirm(`Delete provider "${provider.name}" and its stored API key?`)) return;
+      try {
+        await apiRequest(`${API_BASE}/settings/providers/${encodeURIComponent(provider.provider_id)}`, { method: 'DELETE' });
+        await loadProviders();
+        setFormStatus('providerStatus', 'Provider and credential deleted.');
+      } catch (error) {
+        setFormStatus('providerStatus', error.message, true);
+      }
+    }
+
+    async function testProvider(provider) {
+      setFormStatus('providerStatus', `Testing ${provider.name}…`);
+      try {
+        const result = await apiRequest(`${API_BASE}/settings/providers/${encodeURIComponent(provider.provider_id)}/test`, { method: 'POST' });
+        setFormStatus('providerStatus', result.message, !result.success);
+      } catch (error) {
+        setFormStatus('providerStatus', error.message, true);
+      }
+    }
+
+    async function loadProviders() {
+      const list = document.getElementById('providerList');
+      try {
+        if (!providerCatalog.length) await loadProviderCatalog();
+        const { providers } = await apiRequest(`${API_BASE}/settings/providers`);
+        list.innerHTML = '';
+        const taskProvider = document.getElementById('taskProvider');
+        const chatProvider = document.getElementById('chatProvider');
+        const selectedTaskProvider = taskProvider.value;
+        const selectedChatProvider = chatProvider.value;
+        taskProvider.innerHTML = '<option value="">Use default / environment</option>';
+        chatProvider.innerHTML = '<option value="">Default provider</option>';
+        let fallbackOrder = 0;
+        providers.forEach(provider => {
+          const option = document.createElement('option');
+          option.value = provider.provider_id;
+          option.textContent = `${provider.name} — ${provider.model_name}${provider.is_default ? ' (default)' : ''}`;
+          taskProvider.appendChild(option);
+          const chatOption = option.cloneNode(true);
+          chatProvider.appendChild(chatOption);
+          const canFallback = provider.has_api_key || provider.provider_type === 'ollama';
+          const fallbackBadge = !provider.is_default && canFallback
+            ? `<span class="pill">Fallback ${++fallbackOrder}</span>`
+            : '';
+          const card = document.createElement('article');
+          card.className = 'provider-card';
+          card.innerHTML = `
+            <h3>${escapeHtml(provider.name)}</h3>
+            <div class="muted">${escapeHtml(provider.model_name)}</div>
+            <div class="muted" style="overflow-wrap:anywhere">${escapeHtml(provider.base_url)}</div>
+            <div class="skill-meta">
+              <span class="pill">${escapeHtml(provider.provider_type)}</span>
+              <span class="pill ${provider.has_api_key || provider.provider_type === 'ollama' ? 'good' : 'warn'}">${provider.has_api_key ? 'Key saved' : provider.provider_type === 'ollama' ? 'Local / no key' : 'No key'}</span>
+              ${provider.api_version ? `<span class="pill">API ${escapeHtml(provider.api_version)}</span>` : ''}
+              ${provider.is_default ? '<span class="pill good">Default</span>' : ''}
+              ${fallbackBadge}
+            </div>`;
+          const actions = document.createElement('div');
+          actions.className = 'card-actions';
+          const test = document.createElement('button');
+          test.type = 'button'; test.className = 'button-secondary'; test.textContent = 'Test connection';
+          test.addEventListener('click', () => testProvider(provider));
+          const edit = document.createElement('button');
+          edit.type = 'button'; edit.className = 'button-secondary'; edit.textContent = 'Edit';
+          edit.addEventListener('click', () => editProvider(provider));
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.className = 'button-danger'; remove.textContent = 'Delete';
+          remove.addEventListener('click', () => deleteProvider(provider));
+          actions.append(test, edit, remove);
+          card.appendChild(actions);
+          list.appendChild(card);
+        });
+        if (!providers.length) list.innerHTML = '<div class="empty-state">No providers saved. Tasks will use the environment configuration.</div>';
+        taskProvider.value = selectedTaskProvider;
+        const selectedChatProviderExists = providers.some(
+          provider => provider.provider_id === selectedChatProvider
+        );
+        const defaultProvider = providers.find(provider => provider.is_default);
+        chatProvider.value = selectedChatProviderExists
+          ? selectedChatProvider
+          : defaultProvider ? defaultProvider.provider_id : '';
+      } catch (error) {
+        list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function setIntegrationDefaults(force = false) {
+      const service = document.getElementById('integrationService').value;
+      const url = document.getElementById('integrationUrl');
+      const optionGroup = document.getElementById('integrationServiceOption').parentElement;
+      const optionInput = document.getElementById('integrationServiceOption');
+      const optionLabel = document.getElementById('integrationServiceOptionLabel');
+      const optionDetails = {
+        notion: ['Parent Notion database ID', 'database id'],
+        'google-calendar': ['Google Calendar ID', 'primary or calendar ID'],
+        resend: ['Verified sender email', 'name@example.com'],
+      }[service];
+      optionGroup.hidden = !optionDetails;
+      document.getElementById('integrationVercelOptions').hidden = service !== 'vercel';
+      document.getElementById('integrationVercelHelp').hidden = service !== 'vercel';
+      document.getElementById('integrationGoogleOAuthOptions').hidden =
+        service !== 'google-calendar';
+      optionInput.placeholder = optionDetails ? optionDetails[1] : '';
+      optionLabel.textContent = optionDetails ? optionDetails[0] : 'Service configuration';
+      const credentialLabel = document.getElementById('integrationCredentialLabel');
+      credentialLabel.firstChild.textContent = service === 'slack-webhook'
+        ? 'Slack webhook URL '
+        : service === 'resend' ? 'Resend API key ' : service === 'google-calendar'
+          ? 'Google Calendar access token ' : 'Token / API key ';
+      const defaults = Object.values(INTEGRATION_BASES).filter(Boolean);
+      if (service !== 'custom' && (force || !url.value.trim() || defaults.includes(url.value.trim()))) {
+        url.value = INTEGRATION_BASES[service] || '';
+      }
+      const name = document.getElementById('integrationName');
+      const serviceNames = {
+        github: 'GitHub', slack: 'Slack', 'slack-webhook': 'Slack webhook',
+        notion: 'Notion', vercel: 'Vercel', 'google-calendar': 'Google Calendar',
+        resend: 'Resend', tavily: 'Tavily', custom: '',
+      };
+      const standardNames = Object.values(serviceNames).filter(Boolean);
+      if (!name.value.trim() || standardNames.includes(name.value.trim())) {
+        name.value = serviceNames[service];
+      }
+      url.required = service === 'custom';
+    }
+
+    function resetIntegrationForm() {
+      document.getElementById('integrationForm').reset();
+      document.getElementById('integrationId').value = '';
+      document.getElementById('integrationFormTitle').textContent = 'Add integration';
+      document.getElementById('integrationService').value = 'github';
+      document.getElementById('integrationAuthHeader').value = 'Authorization';
+      document.getElementById('integrationAuthPrefix').value = 'Bearer ';
+      document.getElementById('integrationServiceOption').value = '';
+      document.getElementById('integrationGoogleOAuthClientId').value = '';
+      document.getElementById('integrationGoogleRefreshToken').value = '';
+      document.getElementById('integrationGoogleOAuthClientSecret').value = '';
+      setIntegrationDefaults(true);
+      setFormStatus('integrationStatus', '');
+    }
+
+    function editIntegration(integration) {
+      document.getElementById('integrationId').value = integration.integration_id;
+      document.getElementById('integrationFormTitle').textContent = 'Edit integration';
+      document.getElementById('integrationName').value = integration.name;
+      document.getElementById('integrationService').value = integration.service;
+      document.getElementById('integrationUrl').value = integration.base_url || '';
+      document.getElementById('integrationCredential').value = '';
+      document.getElementById('integrationNotes').value = integration.notes || '';
+      document.getElementById('integrationAuthHeader').value = integration.configuration?.auth_header || 'Authorization';
+      document.getElementById('integrationAuthPrefix').value = integration.configuration?.auth_prefix || 'Bearer ';
+      setIntegrationDefaults();
+      const optionKey = {
+        notion: 'database_id',
+        'google-calendar': 'calendar_id',
+        resend: 'from_email',
+      }[integration.service];
+      document.getElementById('integrationServiceOption').value =
+        optionKey ? integration.configuration?.service_options?.[optionKey] || '' : '';
+      document.getElementById('integrationVercelTeamId').value =
+        integration.configuration?.service_options?.team_id || '';
+      document.getElementById('integrationVercelProjectId').value =
+        integration.configuration?.service_options?.project_id || '';
+      document.getElementById('integrationGoogleOAuthClientId').value =
+        integration.configuration?.service_options?.oauth_client_id || '';
+      document.getElementById('integrationUrl').value = integration.base_url || INTEGRATION_BASES[integration.service] || '';
+      setFormStatus('integrationStatus', 'Editing saved integration. A blank credential keeps the existing value.');
+      document.getElementById('integrationForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function saveIntegration(event) {
+      event.preventDefault();
+      const id = document.getElementById('integrationId').value;
+      const credential = document.getElementById('integrationCredential').value;
+      const service = document.getElementById('integrationService').value;
+      const optionKey = {
+        notion: 'database_id',
+        'google-calendar': 'calendar_id',
+        resend: 'from_email',
+      }[service];
+      const serviceOptions = optionKey && document.getElementById('integrationServiceOption').value.trim()
+        ? { [optionKey]: document.getElementById('integrationServiceOption').value.trim() }
+        : {};
+      if (service === 'vercel') {
+        const teamId = document.getElementById('integrationVercelTeamId').value.trim();
+        const projectId = document.getElementById('integrationVercelProjectId').value.trim();
+        if (teamId) serviceOptions.team_id = teamId;
+        if (projectId) serviceOptions.project_id = projectId;
+      }
+      const googleRefreshToken =
+        document.getElementById('integrationGoogleRefreshToken').value;
+      const googleClientSecret =
+        document.getElementById('integrationGoogleOAuthClientSecret').value;
+      const googleClientId =
+        document.getElementById('integrationGoogleOAuthClientId').value.trim();
+      const payload = {
+        name: document.getElementById('integrationName').value.trim(),
+        service,
+        base_url: document.getElementById('integrationUrl').value.trim() || null,
+        notes: document.getElementById('integrationNotes').value.trim(),
+        auth_header: document.getElementById('integrationAuthHeader').value.trim(),
+        auth_prefix: document.getElementById('integrationAuthPrefix').value,
+        service_options: serviceOptions,
+      };
+      if (credential) payload.credential = credential;
+      if (service === 'google-calendar') {
+        if (googleClientId) payload.oauth_client_id = googleClientId;
+        if (googleRefreshToken) payload.refresh_token = googleRefreshToken;
+        if (googleClientSecret) payload.oauth_client_secret = googleClientSecret;
+      }
+      try {
+        const path = id
+          ? `${API_BASE}/settings/integrations/${encodeURIComponent(id)}`
+          : `${API_BASE}/settings/integrations`;
+        await apiRequest(path, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        document.getElementById('integrationCredential').value = '';
+        resetIntegrationForm();
+        setFormStatus('integrationStatus', 'Integration credential saved securely.');
+        await loadIntegrations();
+      } catch (error) {
+        setFormStatus('integrationStatus', error.message, true);
+      }
+    }
+
+    async function deleteIntegration(integration) {
+      if (!confirm(`Delete "${integration.name}" and its stored credential?`)) return;
+      try {
+        await apiRequest(`${API_BASE}/settings/integrations/${encodeURIComponent(integration.integration_id)}`, { method: 'DELETE' });
+        await loadIntegrations();
+        setFormStatus('integrationStatus', 'Integration and credential deleted.');
+      } catch (error) {
+        setFormStatus('integrationStatus', error.message, true);
+      }
+    }
+
+    async function testIntegration(integration) {
+      setFormStatus('integrationStatus', `Testing ${integration.name}…`);
+      try {
+        const result = await apiRequest(`${API_BASE}/settings/integrations/${encodeURIComponent(integration.integration_id)}/test`, { method: 'POST' });
+        setFormStatus('integrationStatus', result.message, !result.success);
+      } catch (error) {
+        setFormStatus('integrationStatus', error.message, true);
+      }
+    }
+
+    async function loadIntegrations() {
+      const list = document.getElementById('integrationList');
+      try {
+        const { integrations } = await apiRequest(`${API_BASE}/settings/integrations`);
+        list.innerHTML = '';
+        integrations.forEach(integration => {
+          const card = document.createElement('article');
+          card.className = 'integration-card';
+          card.innerHTML = `
+            <h3>${escapeHtml(integration.name)}</h3>
+            <div class="muted">${escapeHtml(integration.service)}${integration.base_url ? ` · ${escapeHtml(integration.base_url)}` : ''}</div>
+            <div class="skill-meta"><span class="pill ${integration.has_credential ? 'good' : 'warn'}">${integration.has_credential ? 'Credential saved' : 'No credential'}</span><span class="pill ${integration.has_credential ? 'good' : 'warn'}">${integration.has_credential ? 'Agent tool enabled' : 'Add credential to enable'}</span></div>
+            ${integration.notes ? `<p class="muted">${escapeHtml(integration.notes)}</p>` : ''}`;
+          const actions = document.createElement('div');
+          actions.className = 'card-actions';
+          const test = document.createElement('button');
+          test.type = 'button'; test.className = 'button-secondary'; test.textContent = 'Test connection';
+          test.disabled = !integration.has_credential;
+          test.addEventListener('click', () => testIntegration(integration));
+          const edit = document.createElement('button');
+          edit.type = 'button'; edit.className = 'button-secondary'; edit.textContent = 'Edit';
+          edit.addEventListener('click', () => editIntegration(integration));
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.className = 'button-danger'; remove.textContent = 'Delete';
+          remove.addEventListener('click', () => deleteIntegration(integration));
+          actions.append(test, edit, remove);
+          card.appendChild(actions);
+          list.appendChild(card);
+        });
+        if (!integrations.length) list.innerHTML = '<div class="empty-state">No integrations saved.</div>';
+      } catch (error) {
+        list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function setMcpTransport() {
+      const isHttp = document.getElementById('mcpTransport').value === 'http';
+      document.querySelectorAll('.mcp-stdio').forEach(element => { element.hidden = isHttp; });
+      document.querySelectorAll('.mcp-http').forEach(element => { element.hidden = !isHttp; });
+      document.getElementById('mcpCommand').required = !isHttp;
+      document.getElementById('mcpUrl').required = isHttp;
+    }
+
+    function resetMcpForm() {
+      document.getElementById('mcpForm').reset();
+      document.getElementById('mcpServerId').value = '';
+      document.getElementById('mcpFormTitle').textContent = 'Add MCP server';
+      document.getElementById('mcpTimeout').value = '10';
+      setMcpTransport();
+      setFormStatus('mcpStatus', '');
+    }
+
+    function editMcpServer(server) {
+      document.getElementById('mcpServerId').value = server.server_id;
+      document.getElementById('mcpFormTitle').textContent = 'Edit MCP server';
+      document.getElementById('mcpName').value = server.name;
+      document.getElementById('mcpTransport').value = server.transport;
+      document.getElementById('mcpCommand').value = server.command || '';
+      document.getElementById('mcpArgs').value = (server.args || []).join('\n');
+      document.getElementById('mcpUrl').value = server.url || '';
+      document.getElementById('mcpHttpTransport').value = server.http_transport || 'streamable_http';
+      document.getElementById('mcpCredential').value = '';
+      document.getElementById('mcpCredentialHeader').value = server.credential_header || 'Authorization';
+      document.getElementById('mcpCredentialPrefix').value = server.credential_prefix || 'Bearer ';
+      document.getElementById('mcpCredentialEnv').value = server.credential_env_name || 'MCP_API_KEY';
+      document.getElementById('mcpTimeout').value = server.startup_timeout_sec || 10;
+      document.getElementById('mcpEnabled').checked = server.enabled;
+      setMcpTransport();
+      setFormStatus('mcpStatus', 'A blank token keeps the currently saved credential.');
+      document.getElementById('mcpForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function saveMcpServer(event) {
+      event.preventDefault();
+      const id = document.getElementById('mcpServerId').value;
+      const credential = document.getElementById('mcpCredential').value;
+      const transport = document.getElementById('mcpTransport').value;
+      const payload = {
+        name: document.getElementById('mcpName').value.trim(),
+        transport,
+        command: transport === 'stdio' ? document.getElementById('mcpCommand').value.trim() : null,
+        args: transport === 'stdio' ? document.getElementById('mcpArgs').value.split('\n').map(value => value.trim()).filter(Boolean) : [],
+        url: transport === 'http' ? document.getElementById('mcpUrl').value.trim() : null,
+        http_transport: document.getElementById('mcpHttpTransport').value,
+        credential_header: document.getElementById('mcpCredentialHeader').value.trim(),
+        credential_prefix: document.getElementById('mcpCredentialPrefix').value,
+        credential_env_name: document.getElementById('mcpCredentialEnv').value.trim(),
+        startup_timeout_sec: Number(document.getElementById('mcpTimeout').value),
+        enabled: document.getElementById('mcpEnabled').checked,
+      };
+      if (credential) payload.credential = credential;
+      try {
+        await apiRequest(id
+          ? `${API_BASE}/settings/mcp-servers/${encodeURIComponent(id)}`
+          : `${API_BASE}/settings/mcp-servers`, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        document.getElementById('mcpCredential').value = '';
+        resetMcpForm();
+        setFormStatus('mcpStatus', 'MCP server configuration saved.');
+        await loadMcpServers();
+      } catch (error) {
+        setFormStatus('mcpStatus', error.message, true);
+      }
+    }
+
+    async function testMcpServer(server) {
+      setFormStatus('mcpStatus', `Connecting to ${server.name}…`);
+      try {
+        const result = await apiRequest(`${API_BASE}/settings/mcp-servers/${encodeURIComponent(server.server_id)}/test`, { method: 'POST' });
+        setFormStatus('mcpStatus', `${result.message}${result.success ? ` Tools discovered: ${result.tools}.` : ''}`, !result.success);
+      } catch (error) {
+        setFormStatus('mcpStatus', error.message, true);
+      }
+    }
+
+    async function deleteMcpServer(server) {
+      if (!confirm(`Delete MCP server "${server.name}" and its stored credential?`)) return;
+      try {
+        await apiRequest(`${API_BASE}/settings/mcp-servers/${encodeURIComponent(server.server_id)}`, { method: 'DELETE' });
+        await loadMcpServers();
+        setFormStatus('mcpStatus', 'MCP server and credential deleted.');
+      } catch (error) {
+        setFormStatus('mcpStatus', error.message, true);
+      }
+    }
+
+    async function loadMcpServers() {
+      const list = document.getElementById('mcpServerList');
+      try {
+        const { servers } = await apiRequest(`${API_BASE}/settings/mcp-servers`);
+        list.innerHTML = '';
+        servers.forEach(server => {
+          const card = document.createElement('article');
+          card.className = 'integration-card';
+          card.innerHTML = `<h3>${escapeHtml(server.name)}</h3><div class="muted">${escapeHtml(server.transport === 'stdio' ? `${server.command} ${(server.args || []).join(' ')}` : server.url || '')}</div><div class="skill-meta"><span class="pill ${server.enabled ? 'good' : 'warn'}">${server.enabled ? 'Enabled' : 'Disabled'}</span><span class="pill ${server.has_credential ? 'good' : ''}">${server.has_credential ? 'Credential saved' : 'No credential'}</span><span class="pill">${escapeHtml(server.transport === 'stdio' ? 'stdio' : server.http_transport)}</span></div>`;
+          const actions = document.createElement('div');
+          actions.className = 'card-actions';
+          const test = document.createElement('button');
+          test.type = 'button'; test.className = 'button-secondary'; test.textContent = 'Test connection';
+          test.disabled = !server.enabled;
+          test.addEventListener('click', () => testMcpServer(server));
+          const edit = document.createElement('button');
+          edit.type = 'button'; edit.className = 'button-secondary'; edit.textContent = 'Edit';
+          edit.addEventListener('click', () => editMcpServer(server));
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.className = 'button-danger'; remove.textContent = 'Delete';
+          remove.addEventListener('click', () => deleteMcpServer(server));
+          actions.append(test, edit, remove);
+          card.appendChild(actions);
+          list.appendChild(card);
+        });
+        if (!servers.length) list.innerHTML = '<div class="empty-state">No MCP servers configured.</div>';
+      } catch (error) {
+        list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function loadTasks() {
+      try {
+        const tasks = await apiRequest(`${API_BASE}/tasks`);
+        renderTaskOverview(tasks);
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        if (tasks.length === 0) {
+          list.innerHTML = '<li class="empty-state">No tasks yet</li>';
+          return;
+        }
+        tasks.forEach(t => {
+          const item = document.createElement('li');
+          item.className = `task-item ${currentTaskId === t.id ? 'active' : ''}`;
+          item.innerHTML = `
+            <div class="title">${escapeHtml(t.user_request)}</div>
+            <div class="meta">Created: ${new Date(t.created_at).toLocaleString()} &nbsp;|&nbsp; Events: ${t.event_count || 0} <span class="status ${t.status}">${t.status}</span></div>
+          `;
+          item.onclick = () => selectTask(t.id);
+          list.appendChild(item);
+        });
+      } catch (e) {
+        document.getElementById('taskList').innerHTML = `<li class="empty-state">${escapeHtml(e.message)}</li>`;
+      }
+    }
+
+    async function createTask() {
+      const input = document.getElementById('userRequest').value.trim();
+      if (!input) {
+        document.getElementById('statusMsg').textContent = 'Enter a task request first.';
+        return;
+      }
+      const btn = document.getElementById('createBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+      try {
+        const projectPath = document.getElementById('projectPath').value.trim();
+        const providerId = document.getElementById('taskProvider').value;
+        const task = await apiRequest(`${API_BASE}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_request: input,
+            max_turns: Number(document.getElementById('maxTurns').value) || 25,
+            use_workflow: document.getElementById('useWorkflow').checked,
+            project_path: projectPath || null,
+            provider_id: providerId || null,
+          })
+        });
+        currentTaskId = task.id;
+        await loadTasks();
+        selectTask(task.id);
+        document.getElementById('userRequest').value = '';
+        document.getElementById('statusMsg').textContent = `Task created: ${task.id}`;
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = 'Error: ' + e.message;
+        document.getElementById('statusMsg').style.color = '#fca5a5';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Task';
+      }
+    }
+
+    async function selectTask(taskId) {
+      currentTaskId = taskId;
+      document.getElementById('taskDetail').style.display = 'block';
+      document.getElementById('detailTitle').textContent = `Task #${taskId.substring(0, 8)}`;
+      loadTaskDetail();
+      loadEvents();
+      loadArtifacts();
+      startSSE(taskId);
+    }
+
+    async function stopTask() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks/${currentTaskId}/stop`, { method: 'POST' });
+        if (res.ok) {
+          loadTaskDetail();
+          loadTasks();
+        } else {
+          alert('Failed to stop task');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function pauseTask() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks/${currentTaskId}/pause`, { method: 'POST' });
+        if (res.ok) {
+          loadTaskDetail();
+          loadTasks();
+        } else {
+          alert('Failed to pause task');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function resumeTask() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks/${currentTaskId}/resume`, { method: 'POST' });
+        if (res.ok) {
+          loadTaskDetail();
+          loadTasks();
+        } else {
+          alert('Failed to resume task');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    function updateButtonStates(status, useWorkflow) {
+      const stopBtn = document.getElementById('stopBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const isRunning = status === 'running';
+      const isPaused = status === 'waiting_for_approval';
+      stopBtn.disabled = !isRunning && !isPaused;
+      pauseBtn.hidden = Boolean(useWorkflow);
+      resumeBtn.hidden = Boolean(useWorkflow);
+      pauseBtn.disabled = !isRunning || Boolean(useWorkflow);
+      resumeBtn.disabled = !isPaused || Boolean(useWorkflow);
+    }
+
+    async function loadTaskDetail() {
+      try {
+        const task = await apiRequest(`${API_BASE}/tasks/${currentTaskId}`);
+        document.getElementById('detailStatusBadge').className = `status ${task.status}`;
+        document.getElementById('detailStatusBadge').textContent = task.status;
+        const responseText = (task.final_response || task.error || '').trim();
+        const detailResponse = document.getElementById('detailResponse');
+        detailResponse.textContent = responseText || 'No response yet';
+        detailResponse.hidden = !responseText;
+        currentTaskUsesWorkflow = Boolean(task.use_workflow);
+        loadTasks();
+        updateButtonStates(task.status, currentTaskUsesWorkflow);
+        if (currentTaskUsesWorkflow) {
+          loadWorkflowState();
+        } else {
+          document.getElementById('workflowSummary').style.display = 'none';
+          document.getElementById('planPanel').style.display = 'none';
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadWorkflowState() {
+      if (!currentTaskUsesWorkflow) return;
+      try {
+        const res = await fetch(`${API_BASE}/workflow/${currentTaskId}/state`);
+        const state = await res.json();
+
+        // Show workflow summary
+        const summary = document.getElementById('workflowSummary');
+        if (state.task_category || state.execution_strategy) {
+          summary.style.display = 'flex';
+          document.getElementById('summaryCategory').textContent = state.task_category || '-';
+          document.getElementById('summaryStrategy').textContent = state.execution_strategy || '-';
+          document.getElementById('summaryStep').textContent = state.current_step || '-';
+          document.getElementById('summaryRetries').textContent = state.retry_count || 0;
+        }
+
+        // Show plan panel
+        const planPanel = document.getElementById('planPanel');
+        const planContent = document.getElementById('planContent');
+        if (state.execution_plan && state.execution_plan.length > 0) {
+          planPanel.style.display = 'block';
+          let html = '';
+          state.execution_plan.forEach(step => {
+            const statusClass = (step.status || 'pending').toLowerCase();
+            html += `
+              <div class="plan-step">
+                <div class="step-header">
+                  <span class="step-id">${escapeHtml(step.step_id || 'step')}</span>
+                  <span class="step-status ${statusClass}">${escapeHtml(step.status || 'pending').toUpperCase()}</span>
+                </div>
+                <div class="step-desc">${escapeHtml(step.description || '')}</div>
+                ${step.tool ? `<div class="step-tool">${escapeHtml(step.tool)} ${step.tool_params ? '| ' + JSON.stringify(step.tool_params).slice(0,100) : ''}</div>` : ''}
+                ${step.depends_on && step.depends_on.length > 0 ? `<div style="font-size:0.7rem;color:#94a3b8;">Depends on: ${step.depends_on.join(', ')}</div>` : ''}
+              </div>
+            `;
+          });
+          planContent.innerHTML = html;
+        } else {
+          planPanel.style.display = 'none';
+        }
+      } catch (e) { console.error('Failed to load workflow state', e); }
+    }
+
+    async function loadEvents() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks/${currentTaskId}/events?limit=100`);
+        const events = await res.json();
+        const list = document.getElementById('eventList');
+        list.innerHTML = '';
+        if (events.length === 0) {
+          list.innerHTML = '<li class="empty-state">No events yet</li>';
+          return;
+        }
+
+        // Group tool start/complete pairs
+        const toolCalls = new Map();
+        events.forEach((e, idx) => {
+          if (e.event_type === 'tool.started') {
+            toolCalls.set(e.payload?.call_id || idx, {
+              ...e,
+              completed: false,
+              result: null,
+            });
+          } else if (e.event_type === 'tool.completed' || e.event_type === 'tool.failed') {
+            const callId = e.payload?.call_id;
+            if (callId && toolCalls.has(callId)) {
+              const existing = toolCalls.get(callId);
+              existing.completed = true;
+              existing.result = e.payload;
+            }
+          }
+        });
+
+        events.forEach((e, idx) => {
+          const item = document.createElement('li');
+          item.className = 'event-item';
+
+          if (e.event_type === 'tool.started') {
+            const payload = e.payload || {};
+            const args = payload.arguments || {};
+            const redactedArgs = redactSensitive(args);
+            item.innerHTML = `
+              <div class="tool-card">
+                <div class="header">
+                  <span class="tool-name">&#x1F527; ${escapeHtml(payload.tool_name || 'tool')}</span>
+                  <span class="tool-status started">STARTED</span>
+                  <span class="tool-time">${formatTime(e.timestamp)}</span>
+                </div>
+                <div class="tool-args">${formatArgs(redactedArgs)}</div>
+              </div>
+            `;
+          } else if (e.event_type === 'tool.completed' || e.event_type === 'tool.failed') {
+            const payload = e.payload || {};
+            const success = e.event_type === 'tool.completed';
+            const statusClass = success ? 'completed' : 'failed';
+            const statusText = success ? 'COMPLETED' : 'FAILED';
+            item.innerHTML = `
+              <div class="tool-card">
+                <div class="header">
+                  <span class="tool-name">&#x1F527; ${escapeHtml(payload.tool_name || 'tool')}</span>
+                  <span class="tool-status ${statusClass}">${statusText}</span>
+                  <span class="tool-time">${formatTime(e.timestamp)}</span>
+                </div>
+                <div class="tool-result">${escapeHtml(String(payload.output || ''))}</div>
+                ${payload.error ? `<div class="tool-error">Error: ${escapeHtml(payload.error)}</div>` : ''}
+                ${payload.metadata && payload.metadata.execution_time !== undefined ? `<div class="tool-meta">Duration: ${payload.metadata.execution_time.toFixed(3)}s</div>` : ''}
+              </div>
+            `;
+          } else if (e.event_type === 'workflow.started') {
+            const payload = e.payload || {};
+            item.innerHTML = `
+              <div class="tool-card">
+                <div class="header">
+                  <span class="tool-name">&#x1F4E6; Workflow</span>
+                  <span class="tool-status started">STARTED</span>
+                  <span class="tool-time">${formatTime(e.timestamp)}</span>
+                </div>
+                <div class="tool-result">Strategy: ${escapeHtml(String(payload.strategy || 'direct'))} | Steps: ${payload.plan_steps || 0}</div>
+              </div>
+            `;
+          } else if (e.event_type === 'task.completed' || e.event_type === 'task.failed') {
+            const payload = e.payload || {};
+            const statusClass = e.event_type === 'task.completed' ? 'completed' : 'failed';
+            item.innerHTML = `
+              <div class="tool-card">
+                <div class="header">
+                  <span class="tool-name">&#x1F3C1; Task</span>
+                  <span class="tool-status ${statusClass}">${e.event_type.toUpperCase()}</span>
+                  <span class="tool-time">${formatTime(e.timestamp)}</span>
+                </div>
+                <div class="tool-result">${payload.response || payload.error || ''}</div>
+              </div>
+            `;
+          } else {
+            item.innerHTML = `
+              <span class="type">${escapeHtml(e.event_type || 'unknown')}</span>
+              <span class="time">${formatTime(e.timestamp)}</span>
+              <div class="content">${escapeHtml(JSON.stringify(e.payload || {}, null, 2))}</div>
+            `;
+          }
+          list.appendChild(item);
+        });
+        list.scrollTop = list.scrollHeight;
+      } catch (e) { console.error('Failed to load events', e); }
+    }
+
+    async function loadArtifacts() {
+      try {
+        const res = await fetch(`${API_BASE}/tasks/${currentTaskId}/artifacts`);
+        const artifacts = await res.json();
+        const section = document.getElementById('artifactSection');
+        const list = document.getElementById('artifactList');
+        
+        if (artifacts.length === 0) {
+          section.style.display = 'none';
+          return;
+        }
+        
+        section.style.display = 'block';
+        list.innerHTML = '';
+        artifacts.forEach(a => {
+          const item = document.createElement('div');
+          item.className = 'artifact-item';
+          item.innerHTML = `
+            <span class="artifact-name">${escapeHtml(a.file_name || 'unknown')}</span>
+            <div class="artifact-meta">
+              Type: ${escapeHtml(a.artifact_type || 'unknown')} &nbsp;|&nbsp; 
+              Size: ${a.file_size ? (a.file_size / 1024).toFixed(1) + ' KB' : 'unknown'} &nbsp;|&nbsp;
+              Path: <a href="#" class="artifact-link" onclick="event.preventDefault(); alert('${escapeHtml(a.file_path || '')}');">${escapeHtml(a.file_path || 'N/A')}</a>
+            </div>
+          `;
+          list.appendChild(item);
+        });
+      } catch (e) { console.error('Failed to load artifacts', e); }
+    }
+
+    function redactSensitive(obj) {
+      const sensitiveKeys = ['password', 'secret', 'token', 'api_key', 'apikey', 'auth', 'credential', 'private_key'];
+      const redacted = {};
+      for (const [key, value] of Object.entries(obj)) {
+        const isSensitive = sensitiveKeys.some(s => key.toLowerCase().includes(s));
+        if (isSensitive) {
+          redacted[key] = '***REDACTED***';
+        } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+          redacted[key] = redactSensitive(value);
+        } else {
+          redacted[key] = value;
+        }
+      }
+      return redacted;
+    }
+
+    function formatArgs(args) {
+      if (!args || Object.keys(args).length === 0) return '<span class="redacted">(no arguments)</span>';
+      const entries = Object.entries(args).map(([k, v]) => {
+        const valStr = typeof v === 'object' ? JSON.stringify(v) : String(v);
+        return `<span style="color:#94a3b8">${escapeHtml(k)}:</span> <span style="color:#cbd5e1">${escapeHtml(valStr)}</span>`;
+      });
+      return entries.join(' &nbsp;|&nbsp; ');
+    }
+
+    async function startSSE(taskId) {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource(`${API_BASE}/tasks/${taskId}/stream`);
+      eventSource.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.event_type === 'task.completed' || data.event_type === 'task.failed') {
+            eventSource.close();
+          }
+          loadTaskDetail();
+          loadEvents();
+          loadTasks();
+          loadArtifacts();
+          if (currentTaskUsesWorkflow) loadWorkflowState();
+        } catch (err) { console.error(err); }
+      };
+      eventSource.onerror = () => eventSource.close();
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      try {
+        return new Date(ts).toLocaleTimeString();
+      } catch {
+        return ts;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ===== Memory Management Functions =====
+
+    async function loadMemories() {
+      try {
+        // Load stats
+        const statsRes = await fetch(`${API_BASE}/memory/stats`);
+        const stats = await statsRes.json();
+        document.getElementById('statTotal').textContent = stats.total_memories || 0;
+        document.getElementById('overviewMemories').textContent = stats.total_memories || 0;
+        const byType = stats.by_type || {};
+        document.getElementById('statWorking').textContent = byType.working || 0;
+        document.getElementById('statEpisodic').textContent = byType.episodic || 0;
+        document.getElementById('statSemantic').textContent = byType.semantic || 0;
+        document.getElementById('statProcedural').textContent = byType.procedural || 0;
+
+        // Load memories list
+        const res = await fetch(`${API_BASE}/memory?limit=50`);
+        const data = await res.json();
+        const list = document.getElementById('memoryList');
+        list.innerHTML = '';
+        if (data.memories.length === 0) {
+          list.innerHTML = '<li class="empty-state">No memories yet</li>';
+          return;
+        }
+        data.memories.forEach(m => {
+          const item = document.createElement('li');
+          item.className = 'memory-item';
+          const typeClass = (m.memory_type || 'working').toLowerCase();
+          item.innerHTML = `
+            <div class="type-badge ${typeClass}">${escapeHtml(m.memory_type || 'unknown')}</div>
+            <div class="content">${escapeHtml(m.content)}</div>
+            <div class="meta">
+              ${m.source_task_id ? 'Task: ' + escapeHtml(m.source_task_id.substring(0,8)) + '  |  ' : ''}
+              ${m.project_id ? 'Project: ' + escapeHtml(m.project_id) + '  |  ' : ''}
+              ${new Date(m.created_at).toLocaleString()}
+            </div>
+          `;
+          item.onclick = () => selectMemory(m.memory_id);
+          list.appendChild(item);
+        });
+      } catch (e) {
+        console.error('Failed to load memories', e);
+      }
+    }
+
+    async function createMemory() {
+      const type = document.getElementById('memType').value;
+      const content = document.getElementById('memContent').value.trim();
+      if (!content) return;
+      try {
+        const res = await fetch(`${API_BASE}/memory`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ memory_type: type, content })
+        });
+        if (res.ok) {
+          document.getElementById('memContent').value = '';
+          loadMemories();
+        } else {
+          alert('Failed to create memory');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function searchMemories() {
+      const query = document.getElementById('memSearch').value.trim();
+      if (!query) {
+        loadMemories();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/memory/search`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, top_k: 10, use_semantic: true })
+        });
+        const results = await res.json();
+        const list = document.getElementById('memoryList');
+        list.innerHTML = '';
+        if (results.length === 0) {
+          list.innerHTML = '<li class="empty-state">No matching memories</li>';
+          return;
+        }
+        results.forEach(m => {
+          const item = document.createElement('li');
+          item.className = 'memory-item';
+          const typeClass = (m.memory_type || 'working').toLowerCase();
+          item.innerHTML = `
+            <div class="type-badge ${typeClass}">${escapeHtml(m.memory_type || 'unknown')} (${m.relevance_score?.toFixed(2) || 'N/A'})</div>
+            <div class="content">${escapeHtml(m.content)}</div>
+            <div class="meta">
+              ${m.source_task_id ? 'Task: ' + escapeHtml(m.source_task_id.substring(0,8)) + '  |  ' : ''}
+              ${new Date(m.created_at).toLocaleString()}
+            </div>
+          `;
+          list.appendChild(item);
+        });
+      } catch (e) {
+        console.error('Failed to search memories', e);
+      }
+    }
+
+    async function ingestDocument() {
+      const filename = document.getElementById('docFilename').value.trim();
+      const content = document.getElementById('docContent').value.trim();
+      if (!filename || !content) return;
+      try {
+        const res = await fetch(`${API_BASE}/memory/documents/ingest`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename, content })
+        });
+        if (res.ok) {
+          document.getElementById('docContent').value = '';
+          document.getElementById('docFilename').value = '';
+          loadMemories();
+        } else {
+          alert('Failed to ingest document');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function selectMemory(memoryId) {
+      try {
+        const res = await fetch(`${API_BASE}/memory/${memoryId}`);
+        const mem = await res.json();
+        alert(`Memory: ${mem.memory_type}\n\n${mem.content}`);
+      } catch (e) {
+        console.error('Failed to load memory', e);
+      }
+    }
+
+    // ===== End Memory Management Functions =====
+
+    // Poll for updates every 3 seconds
+    setInterval(() => {
+      if (currentTaskId) {
+        loadTaskDetail();
+        loadEvents();
+        loadArtifacts();
+        if (currentTaskUsesWorkflow) loadWorkflowState();
+      }
+      loadTasks();
+      if (document.getElementById('memoryView').classList.contains('active')) loadMemories();
+    }, 3000);
+
+    loadTasks();
+    loadDashboard();
+    loadProviders();
+    loadAppSettings();
+    loadCredentialSummary();
+    loadChatConversations();
+    setChatMode('chat');
+    setProviderDefaults();
+    setIntegrationDefaults(true);
+    setMcpTransport();
+  </script>
+</body>
+</html>
