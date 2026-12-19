@@ -591,6 +591,10 @@ async def list_tasks():
     """List all tasks"""
     with Session(engine) as session:
         tasks = TaskRepository.list_tasks(session)
+        # count events while the session (and its pool connection) is still open
+        event_counts = {
+            t.task_id: len(TaskRepository.get_events(session, t.task_id)) for t in tasks
+        }
 
     response = []
     for task in tasks:
@@ -611,7 +615,7 @@ async def list_tasks():
             "use_workflow": bool(task_settings.get("use_workflow")),
             "created_at": task.created_at.isoformat(),
             "user_request": task.user_request,
-            "event_count": len(TaskRepository.get_events(session, task.task_id)),
+            "event_count": event_counts.get(task.task_id, 0),
         })
     return response
 

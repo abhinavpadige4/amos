@@ -291,8 +291,6 @@ class AMOSWorkflow:
 
         state["agent_turn_count"] = agent_turn_count + 1
 
-        if selected_agent == "general":
-            return "general_executor"
         return selected_agent
 
     @staticmethod

@@ -70,7 +70,16 @@ class AgentFactory:
 
         config_dict["allowed_tools"] = agent_def.allowed_tools
 
-        config_dict["model_name_override"] = self._get_model_for_agent(agent_type)
+        # ponytail: per-agent Ollama model picks only apply to Ollama; other
+        # providers must keep their configured model (env or saved provider).
+        config_dict["model_name_override"] = (
+            self.base_config.model_name_override
+            or (
+                self._get_model_for_agent(agent_type)
+                if self.base_config.provider == "ollama"
+                else None
+            )
+        )
 
         new_config = Config(**config_dict)
         new_config.tool_allowlist = agent_def.allowed_tools

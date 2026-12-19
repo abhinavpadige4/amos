@@ -14,8 +14,6 @@ import logging
 import re
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from ambos_backend.orchestration.state import AMOSState
 from agent.types import RoutingDecision as AgentRoutingDecision, AgentType, get_agent_registry
 
@@ -178,14 +176,15 @@ class DynamicRouter:
         project_path = state.get("project_path", "")
 
         messages = [
-            SystemMessage(content=ROUTER_SYSTEM),
-            HumanMessage(
-                content=f"Task Category: {task_category}\n"
+            {"role": "system", "content": ROUTER_SYSTEM},
+            {
+                "role": "user",
+                "content": f"Task Category: {task_category}\n"
                 f"Project Path: {project_path or 'None'}\n"
                 f"User Request: {user_request}\n\n"
                 f"Route this task to the best agent type. "
-                f"Respond with JSON only."
-            ),
+                f"Respond with JSON only.",
+            },
         ]
 
         try:
